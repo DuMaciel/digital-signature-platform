@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Assinador Digital</title>
+</head>
+<body>
+    <h1>Assinador Digital de PDF</h1>
+    
+    <form method="POST" enctype="multipart/form-data" action="/assinar">
+        <input type="file" name="arquivo" accept="application/pdf" required />
+        <button type="submit">Assinar PDF</button>
+    </form>
+
+    <div th:if="${pdfAssinado}">
+        <p>PDF assinado com sucesso!</p>
+        <a th:href="@{/pdf-assinado}" target="_blank">Clique aqui para visualizar</a>
+    </div>
+</body>
+</html>
