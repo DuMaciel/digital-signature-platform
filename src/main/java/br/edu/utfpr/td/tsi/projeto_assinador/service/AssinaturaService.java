@@ -21,7 +21,6 @@ public class AssinaturaService {
     private String senhaCertificado;
 
     public void assinarPDF(InputStream input, OutputStream output) throws Exception {
-        // Carrega o certificado
         KeyStore ks = KeyStore.getInstance("PKCS12");
         try (InputStream certStream = new FileInputStream(caminhoCertificado)) {
             ks.load(certStream, senhaCertificado.toCharArray());
@@ -31,10 +30,8 @@ public class AssinaturaService {
         PrivateKey privateKey = (PrivateKey) ks.getKey(alias, senhaCertificado.toCharArray());
         Certificate[] chain = ks.getCertificateChain(alias);
 
-        // Carrega o PDF
         PDDocument document = PDDocument.load(input);
 
-        // Cria a assinatura
         PDSignature signature = new PDSignature();
         signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
         signature.setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED);
@@ -42,10 +39,9 @@ public class AssinaturaService {
         signature.setLocation("UTFPR");
         signature.setSignDate(Calendar.getInstance());
 
-        SignatureServiceImpl assinatura = new SignatureServiceImpl(privateKey, chain);
+        AssinaturaServiceImp assinatura = new AssinaturaServiceImp(privateKey, chain);
         document.addSignature(signature, assinatura, new SignatureOptions());
 
-        // Salva
         document.saveIncremental(output);
         document.close();
     }

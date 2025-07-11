@@ -14,7 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.*;
 
 @Controller
-public class AssinadorController {
+public class AssinaturaController {
 
     @Autowired
     private AssinaturaService assinaturaService;

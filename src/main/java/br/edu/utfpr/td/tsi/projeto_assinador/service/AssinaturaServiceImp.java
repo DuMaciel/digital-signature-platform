@@ -13,12 +13,12 @@ import java.security.PrivateKey;
 import java.security.cert.Certificate;
 import java.util.Collections;
 
-public class SignatureServiceImpl implements SignatureInterface {
+public class AssinaturaServiceImp implements SignatureInterface {
 
     private final PrivateKey privateKey;
     private final Certificate[] chain;
 
-    public SignatureServiceImpl(PrivateKey privateKey, Certificate[] chain) {
+    public AssinaturaServiceImp(PrivateKey privateKey, Certificate[] chain) {
         this.privateKey = privateKey;
         this.chain = chain;
     }
