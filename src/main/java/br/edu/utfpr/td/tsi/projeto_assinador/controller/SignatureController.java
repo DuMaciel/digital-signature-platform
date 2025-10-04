@@ -21,11 +21,6 @@ public class SignatureController {
 
     private final File outputFile = new File("pdf-assinado.pdf");
 
-    @GetMapping("/")
-    public String index() {
-        return "index";
-    }
-
     @PostMapping("/assinar")
     public String signPdf(@RequestParam("arquivo") MultipartFile file, Model model) {
         try {
@@ -34,7 +29,7 @@ public class SignatureController {
         } catch (Exception e) {
             model.addAttribute("error", "Erro ao assinar o PDF: " + e.getMessage());
         }
-        return "index";
+        return "signature";
     }
 
     @GetMapping("/pdf-assinado")
