@@ -12,22 +12,22 @@ import java.security.cert.Certificate;
 import java.util.Calendar;
 
 @Service
-public class AssinaturaService {
+public class SignatureService {
 
-    @Value("${certificado.caminho}")
-    private String caminhoCertificado;
+    @Value("${certificate.path}")
+    private String certificatePath;
 
-    @Value("${certificado.senha}")
-    private String senhaCertificado;
+    @Value("${certificate.password}")
+    private String certificatePassword;
 
-    public void assinarPDF(InputStream input, OutputStream output) throws Exception {
+    public void signPDF(InputStream input, OutputStream output) throws Exception {
         KeyStore ks = KeyStore.getInstance("PKCS12");
-        try (InputStream certStream = new FileInputStream(caminhoCertificado)) {
-            ks.load(certStream, senhaCertificado.toCharArray());
+        try (InputStream certStream = new FileInputStream(certificatePath)) {
+            ks.load(certStream, certificatePassword.toCharArray());
         }
 
         String alias = ks.aliases().nextElement();
-        PrivateKey privateKey = (PrivateKey) ks.getKey(alias, senhaCertificado.toCharArray());
+        PrivateKey privateKey = (PrivateKey) ks.getKey(alias, certificatePassword.toCharArray());
         Certificate[] chain = ks.getCertificateChain(alias);
 
         PDDocument document = PDDocument.load(input);
@@ -39,8 +39,8 @@ public class AssinaturaService {
         signature.setLocation("UTFPR");
         signature.setSignDate(Calendar.getInstance());
 
-        AssinaturaServiceImp assinatura = new AssinaturaServiceImp(privateKey, chain);
-        document.addSignature(signature, assinatura, new SignatureOptions());
+        SignatureServiceImpl signatureImpl = new SignatureServiceImpl(privateKey, chain);
+        document.addSignature(signature, signatureImpl, new SignatureOptions());
 
         document.saveIncremental(output);
         document.close();

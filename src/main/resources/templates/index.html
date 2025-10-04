@@ -12,9 +12,13 @@
         <button type="submit">Assinar PDF</button>
     </form>
 
-    <div th:if="${pdfAssinado}">
+    <div th:if="${pdfSigned}">
         <p>PDF assinado com sucesso!</p>
         <a th:href="@{/pdf-assinado}" target="_blank">Clique aqui para visualizar</a>
+    </div>
+
+    <div th:if="${error}">
+        <p style="color: red;" th:text="${error}"></p>
     </div>
 </body>
 </html>

@@ -13,12 +13,12 @@ import java.security.PrivateKey;
 import java.security.cert.Certificate;
 import java.util.Collections;
 
-public class AssinaturaServiceImp implements SignatureInterface {
+public class SignatureServiceImpl implements SignatureInterface {
 
     private final PrivateKey privateKey;
     private final Certificate[] chain;
 
-    public AssinaturaServiceImp(PrivateKey privateKey, Certificate[] chain) {
+    public SignatureServiceImpl(PrivateKey privateKey, Certificate[] chain) {
         this.privateKey = privateKey;
         this.chain = chain;
     }
@@ -29,17 +29,17 @@ public class AssinaturaServiceImp implements SignatureInterface {
             byte[] contentBytes = content.readAllBytes();
             CMSProcessableByteArray contentData = new CMSProcessableByteArray(contentBytes);
 
-            CMSSignedDataGenerator gen = new CMSSignedDataGenerator();
+            CMSSignedDataGenerator generator = new CMSSignedDataGenerator();
             var builder = new JcaSignerInfoGeneratorBuilder(
                     new JcaDigestCalculatorProviderBuilder().build());
 
-            gen.addSignerInfoGenerator(builder.build(
+            generator.addSignerInfoGenerator(builder.build(
                     new JcaContentSignerBuilder("SHA256withRSA").build(privateKey),
                     (java.security.cert.X509Certificate) chain[0]));
 
-            gen.addCertificates(new JcaCertStore(Collections.singletonList(chain[0])));
+            generator.addCertificates(new JcaCertStore(Collections.singletonList(chain[0])));
 
-            return gen.generate(contentData, false).getEncoded();
+            return generator.generate(contentData, false).getEncoded();
 
         } catch (Exception e) {
             throw new RuntimeException("Erro ao assinar o PDF", e);

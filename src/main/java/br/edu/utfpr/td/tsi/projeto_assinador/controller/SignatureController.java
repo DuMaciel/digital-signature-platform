@@ -1,6 +1,6 @@
 package br.edu.utfpr.td.tsi.projeto_assinador.controller;
 
-import br.edu.utfpr.td.tsi.projeto_assinador.service.AssinaturaService;
+import br.edu.utfpr.td.tsi.projeto_assinador.service.SignatureService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
@@ -14,10 +14,10 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.*;
 
 @Controller
-public class AssinaturaController {
+public class SignatureController {
 
     @Autowired
-    private AssinaturaService assinaturaService;
+    private SignatureService signatureService;
 
     private final File outputFile = new File("pdf-assinado.pdf");
 
@@ -27,12 +27,12 @@ public class AssinaturaController {
     }
 
     @PostMapping("/assinar")
-    public String assinar(@RequestParam("arquivo") MultipartFile file, Model model) {
+    public String signPdf(@RequestParam("arquivo") MultipartFile file, Model model) {
         try {
-            assinaturaService.assinarPDF(file.getInputStream(), new FileOutputStream(outputFile));
-            model.addAttribute("pdfAssinado", true);
+            signatureService.signPDF(file.getInputStream(), new FileOutputStream(outputFile));
+            model.addAttribute("pdfSigned", true);
         } catch (Exception e) {
-            model.addAttribute("erro", "Erro ao assinar o PDF: " + e.getMessage());
+            model.addAttribute("error", "Erro ao assinar o PDF: " + e.getMessage());
         }
         return "index";
     }
