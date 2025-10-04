@@ -6,6 +6,8 @@ import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import br.edu.utfpr.td.tsi.projeto_assinador.service.impl.SignatureServiceImpl;
+
 import java.io.*;
 import java.security.*;
 import java.security.cert.Certificate;
