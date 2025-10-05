@@ -11,6 +11,8 @@ import br.edu.utfpr.td.tsi.projeto_assinador.repository.UserRepository;
 import br.edu.utfpr.td.tsi.projeto_assinador.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +30,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
-
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
@@ -71,7 +72,7 @@ public class UserServiceImpl implements UserService {
     public UserResponseDTO authenticateUser(UserLoginDTO loginDTO) {
         log.info("Tentando autenticar usuário: {}", loginDTO.getEmail());
 
-        User user = userRepository.findByEmailAndActive(loginDTO.getEmail(), true)
+        User user = userRepository.findByEmail(loginDTO.getEmail())
                 .orElseThrow(() -> {
                     log.warn("Tentativa de login com email não encontrado ou inativo: {}", loginDTO.getEmail());
                     return new UserNotFoundException("Usuário não encontrado ou inativo");

@@ -44,13 +44,4 @@ public interface UserRepository extends MongoRepository<User, String> {
      * @return true if a user with the CPF exists, false otherwise
      */
     boolean existsByCpf(String cpf);
-
-    /**
-     * Find a user by email and active status.
-     * 
-     * @param email the email address to search for
-     * @param active the active status
-     * @return Optional containing the user if found, empty otherwise
-     */
-    Optional<User> findByEmailAndActive(String email, boolean active);
 }
