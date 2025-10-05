@@ -57,3 +57,5 @@ Desktop.ini
 # ============================
 src/main/resources/certificados/*.p12
 src/main/resources/certificados/*.key
+
+.docker

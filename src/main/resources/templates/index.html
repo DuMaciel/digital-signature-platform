@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Assinador Digital</title>
+    <link th:href="@{/css/style.css}" rel="stylesheet">
+</head>
+<body>
+    <div class="header">
+        <h1>Assinador Digital de PDF</h1>
+        <div class="user-info" th:if="${session.loggedUser}">
+            <span>Bem-vindo(a), <strong th:text="${session.userName}">Usuário</strong>!</span>
+            <a th:href="@{/logout}" class="logout-btn">Sair</a>
+        </div>
+        <div th:unless="${session.loggedUser}">
+            <a th:href="@{/login}" class="login-btn">Fazer Login</a>
+        </div>
+    </div>
+    
+    <div class="container">
+        <form method="POST" enctype="multipart/form-data" action="/assinar">
+            <div class="form-field">
+                <label for="arquivo">Selecione um arquivo PDF:</label>
+                <input type="file" id="arquivo" name="arquivo" accept="application/pdf" required />
+            </div>
+            <div>
+                <button type="submit">Assinar PDF</button>
+            </div>
+        </form>
+
+        <div th:if="${pdfSigned}" class="alert alert-success">
+            <p>PDF assinado com sucesso!</p>
+            <a th:href="@{/pdf-assinado}" target="_blank">Clique aqui para visualizar</a>
+        </div>
+
+        <div th:if="${error}" class="alert alert-error">
+            <p th:text="${error}"></p>
+        </div>
+    </div>
+</body>
+</html>

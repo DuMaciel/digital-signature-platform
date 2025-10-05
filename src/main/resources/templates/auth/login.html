@@ -8,14 +8,27 @@
 <body>
 	<div class="form-container">
 		<h1>Login de Usuário</h1>
-		<form th:action="@{/login}" method="post">
+		
+		<!-- Success Message -->
+		<div th:if="${success}" class="alert alert-success">
+			<p th:text="${success}"></p>
+		</div>
+		
+		<!-- Error Message -->
+		<div th:if="${error}" class="alert alert-error">
+			<p th:text="${error}"></p>
+		</div>
+		
+		<form th:action="@{/login}" th:object="${loginDTO}" method="post">
 			<div class="form-field">
-				<label for="email">Email:</label> <input type="email" id="email"
-					name="email" required>
+				<label for="email">Email:</label> 
+				<input type="email" id="email" th:field="*{email}" required>
+				<span th:if="${#fields.hasErrors('email')}" th:errors="*{email}" class="error-message"></span>
 			</div>
 			<div class="form-field">
-				<label for="password">Senha:</label> <input type="password"
-					id="password" name="password" required>
+				<label for="password">Senha:</label> 
+				<input type="password" id="password" th:field="*{password}" required>
+				<span th:if="${#fields.hasErrors('password')}" th:errors="*{password}" class="error-message"></span>
 			</div>
 			<div>
 				<button type="submit">Entrar</button>

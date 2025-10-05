@@ -1,55 +1,63 @@
 package br.edu.utfpr.td.tsi.projeto_assinador.model;
 
-import java.time.LocalDate;
-import org.springframework.format.annotation.DateTimeFormat;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Past;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+/**
+ * User entity representing a user in the system.
+ * Stores user information including credentials and personal data.
+ */
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@Document(collection = "users")
 public class User {
 
-    private String name;
-    private String email;
-    private String password;
-    private String cpf;
+    @Id
+    private String id;
 
-    @DateTimeFormat(pattern = "yyyy-MM-dd")
+    @NotBlank(message = "Nome é obrigatório")
+    private String name;
+
+    @NotBlank(message = "Email é obrigatório")
+    @Email(message = "Email deve ser válido")
+    @Indexed(unique = true)
+    private String email;
+
+    @NotNull(message = "Data de nascimento é obrigatória")
+    @Past(message = "Data de nascimento deve estar no passado")
     private LocalDate dateOfBirth;
 
-    public String getName() {
-        return name;
-    }
+    @NotBlank(message = "CPF é obrigatório")
+    @Indexed(unique = true)
+    private String cpf;
 
-    public void setName(String name) {
-        this.name = name;
-    }
+    @NotBlank(message = "Senha é obrigatória")
+    private String passwordHash;
 
-    public String getEmail() {
-        return email;
-    }
+    @Builder.Default
+    private LocalDateTime createdAt = LocalDateTime.now();
 
-    public void setEmail(String email) {
-        this.email = email;
-    }
+    @Builder.Default
+    private LocalDateTime updatedAt = LocalDateTime.now();
 
-    public String getPassword() {
-        return password;
-    }
-
-    public void setPassword(String password) {
-        this.password = password;
-    }
-
-    public String getCpf() {
-        return cpf;
-    }
-
-    public void setCpf(String cpf) {
-        this.cpf = cpf;
-    }
-
-    public LocalDate getDateOfBirth() {
-        return dateOfBirth;
-    }
-
-    public void setDateOfBirth(LocalDate dateOfBirth) {
-        this.dateOfBirth = dateOfBirth;
+    /**
+     * Updates the timestamp when the user is modified
+     */
+    public void updateTimestamp() {
+        this.updatedAt = LocalDateTime.now();
     }
 }
