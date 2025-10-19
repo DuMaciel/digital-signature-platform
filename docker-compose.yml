@@ -9,4 +9,6 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: root
       MONGO_INITDB_DATABASE: digital-signature
     volumes:
-      - ./.docker/mongodb:/data/db
+      - mongodb-data:/data/db
+volumes:
+  mongodb-data:
