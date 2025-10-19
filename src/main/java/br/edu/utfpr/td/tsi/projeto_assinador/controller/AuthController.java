@@ -55,6 +55,7 @@ public class AuthController {
     	session.setAttribute("loggedUser", user);
     	session.setAttribute("userId", user.getId());
     	session.setAttribute("userName", user.getName());
+    	session.setAttribute("userEmail", user.getEmail());
     	
     	log.info("Login bem-sucedido para usuário: {}", user.getEmail());
     	return "redirect:/";
