@@ -10,9 +10,6 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Past;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -37,16 +34,22 @@ public class User {
     @Indexed(unique = true)
     private String email;
 
-    @NotNull(message = "Data de nascimento é obrigatória")
-    @Past(message = "Data de nascimento deve estar no passado")
-    private LocalDate dateOfBirth;
+    private String passwordHash; // Initially null until set during verification
 
-    @NotBlank(message = "CPF é obrigatório")
-    @Indexed(unique = true)
-    private String cpf;
+    @Builder.Default
+    private boolean emailVerified = false;
 
-    @NotBlank(message = "Senha é obrigatória")
-    private String passwordHash;
+    private String emailVerificationToken;
+
+    private LocalDateTime emailVerificationExpiry;
+
+    private String twoFactorSecret;
+
+    @Builder.Default
+    private boolean twoFactorEnabled = false;
+
+    @Builder.Default
+    private boolean hideTwoFactorModal = false;
 
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();

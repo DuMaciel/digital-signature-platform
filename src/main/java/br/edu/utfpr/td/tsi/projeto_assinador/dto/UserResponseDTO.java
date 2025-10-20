@@ -5,7 +5,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -20,8 +19,6 @@ public class UserResponseDTO {
     private String id;
     private String name;
     private String email;
-    private LocalDate dateOfBirth;
-    private String cpf;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

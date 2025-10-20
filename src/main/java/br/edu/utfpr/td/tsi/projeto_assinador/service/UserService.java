@@ -4,9 +4,6 @@ import br.edu.utfpr.td.tsi.projeto_assinador.dto.UserLoginDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.UserRegistrationDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.UserResponseDTO;
 
-import java.util.List;
-import java.util.Optional;
-
 /**
  * Service interface for user management operations.
  * Handles user registration, authentication, and CRUD operations.
@@ -33,67 +30,88 @@ public interface UserService {
     UserResponseDTO authenticateUser(UserLoginDTO loginDTO);
 
     /**
-     * Find a user by ID.
+     * Verify user email with token.
      * 
-     * @param id the user ID
-     * @return Optional containing the user if found
+     * @param token the verification token
+     * @return the updated user as a response DTO
+     * @throws br.edu.utfpr.td.tsi.projeto_assinador.exception.InvalidTokenException if token is invalid or expired
      */
-    Optional<UserResponseDTO> findUserById(String id);
+    UserResponseDTO verifyEmailToken(String token);
 
     /**
-     * Find a user by email.
+     * Set password during email verification and complete the verification.
      * 
-     * @param email the email address
-     * @return Optional containing the user if found
+     * @param token the verification token
+     * @param password the password to set
+     * @return the updated user as a response DTO
+     * @throws br.edu.utfpr.td.tsi.projeto_assinador.exception.InvalidTokenException if token is invalid or expired
      */
-    Optional<UserResponseDTO> findUserByEmail(String email);
+    UserResponseDTO setPasswordAndVerifyEmail(String token, String password);
 
     /**
-     * Find a user by CPF.
+     * Generate 2FA secret for a user.
      * 
-     * @param cpf the CPF
-     * @return Optional containing the user if found
+     * @param userId the user ID
+     * @return the 2FA setup information (secret and QR code)
+     * @throws br.edu.utfpr.td.tsi.projeto_assinador.exception.UserNotFoundException if user is not found
      */
-    Optional<UserResponseDTO> findUserByCpf(String cpf);
+    br.edu.utfpr.td.tsi.projeto_assinador.dto.TwoFactorSetupDTO generate2FASecret(String userId);
 
     /**
-     * Get all users in the system.
+     * Enable 2FA for a user after validating the code.
      * 
-     * @return list of all users
+     * @param userId the user ID
+     * @param code the 6-digit TOTP code
+     * @return the updated user as a response DTO
+     * @throws br.edu.utfpr.td.tsi.projeto_assinador.exception.UserNotFoundException if user is not found
+     * @throws br.edu.utfpr.td.tsi.projeto_assinador.exception.Invalid2FACodeException if code is invalid
      */
-    List<UserResponseDTO> getAllUsers();
+    UserResponseDTO enable2FA(String userId, int code);
 
     /**
-     * Update user information.
+     * Validate 2FA code for a user.
      * 
-     * @param id the user ID
-     * @param registrationDTO the updated user data
+     * @param userId the user ID
+     * @param code the 6-digit TOTP code
+     * @return true if code is valid, false otherwise
+     * @throws br.edu.utfpr.td.tsi.projeto_assinador.exception.UserNotFoundException if user is not found
+     */
+    boolean validate2FA(String userId, int code);
+
+    /**
+     * Update user profile name.
+     * 
+     * @param userId the user ID
+     * @param name the new name
      * @return the updated user as a response DTO
      * @throws br.edu.utfpr.td.tsi.projeto_assinador.exception.UserNotFoundException if user is not found
      */
-    UserResponseDTO updateUser(String id, UserRegistrationDTO registrationDTO);
+    UserResponseDTO updateUserName(String userId, String name);
 
     /**
-     * Delete a user permanently.
+     * Disable 2FA for a user.
      * 
-     * @param id the user ID
+     * @param userId the user ID
+     * @return the updated user as a response DTO
      * @throws br.edu.utfpr.td.tsi.projeto_assinador.exception.UserNotFoundException if user is not found
      */
-    void deleteUser(String id);
+    UserResponseDTO disable2FA(String userId);
 
     /**
-     * Check if an email is already in use.
+     * Set the preference to hide the 2FA modal.
      * 
-     * @param email the email to check
-     * @return true if email exists, false otherwise
+     * @param userId the user ID
+     * @param hide whether to hide the modal
+     * @throws br.edu.utfpr.td.tsi.projeto_assinador.exception.UserNotFoundException if user is not found
      */
-    boolean existsByEmail(String email);
+    void setHideTwoFactorModal(String userId, boolean hide);
 
     /**
-     * Check if a CPF is already in use.
+     * Get user by ID.
      * 
-     * @param cpf the CPF to check
-     * @return true if CPF exists, false otherwise
+     * @param userId the user ID
+     * @return the user as a response DTO
+     * @throws br.edu.utfpr.td.tsi.projeto_assinador.exception.UserNotFoundException if user is not found
      */
-    boolean existsByCpf(String cpf);
+    UserResponseDTO getUserById(String userId);
 }

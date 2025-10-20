@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<title>Configurar Autenticação de Dois Fatores</title>
+<link th:href="@{/css/style.css}" rel="stylesheet">
+</head>
+<body>
+	<div class="form-container twofa-container">
+		<h1>Configurar Autenticação de Dois Fatores</h1>
+		
+		<div class="info-box">
+			<p>Para maior segurança da sua conta, configure a autenticação de dois fatores usando um aplicativo autenticador como:</p>
+			<ul>
+				<li>Microsoft Authenticator</li>
+				<li>Google Authenticator</li>
+				<li>Authy</li>
+			</ul>
+		</div>
+		
+		<!-- Error Message -->
+		<div th:if="${error}" class="alert alert-error">
+			<p th:text="${error}"></p>
+		</div>
+		
+		<div class="qr-section">
+			<h2>Escaneie o QR Code</h2>
+			<div class="qr-code-container">
+				<img th:src="'data:image/png;base64,' + ${qrCode}" alt="QR Code 2FA" class="qr-code-image">
+			</div>
+			
+			<div class="manual-entry">
+				<p><strong>Ou insira manualmente:</strong></p>
+				<code class="secret-code" th:text="${secret}">SECRET_KEY</code>
+			</div>
+		</div>
+		
+		<div class="validation-section">
+			<h2>Digite o código de 6 dígitos</h2>
+			<p>Após adicionar a conta no seu aplicativo, digite o código de 6 dígitos exibido:</p>
+			
+			<form th:action="@{/setup-2fa}" th:object="${validationDTO}" method="post">
+				<div class="form-field">
+					<input type="text" 
+						id="code" 
+						th:field="*{code}" 
+						placeholder="000000" 
+						maxlength="6" 
+						pattern="\d{6}"
+						class="code-input"
+						required
+						autofocus>
+					<span th:if="${#fields.hasErrors('code')}" th:errors="*{code}" class="error-message"></span>
+				</div>
+				<div class="button-group">
+					<a th:href="@{/}" class="button-secondary">Fazer isso mais tarde</a>
+					<button type="submit">Verificar e Ativar 2FA</button>
+				</div>
+			</form>
+		</div>
+		
+		<p class="help-text">
+			<small>A autenticação de dois fatores é opcional, mas altamente recomendada para proteger sua conta.</small>
+		</p>
+	</div>
+</body>
+</html>
