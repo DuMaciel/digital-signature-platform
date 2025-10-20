@@ -1,5 +1,6 @@
 package br.edu.utfpr.td.tsi.projeto_assinador.config;
 
+import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
@@ -17,12 +18,14 @@ import lombok.extern.slf4j.Slf4j;
 public class AuthenticationInterceptor implements HandlerInterceptor {
 
     @Override
-    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+    public boolean preHandle(@NonNull HttpServletRequest request,@NonNull HttpServletResponse response,@NonNull Object handler) throws Exception {
         String requestURI = request.getRequestURI();
         
         // Allow access to public resources
         if (requestURI.equals("/login") || 
-            requestURI.equals("/register") || 
+            requestURI.equals("/register") ||
+            requestURI.equals("/verify-email") ||
+            requestURI.equals("/validate-2fa") ||
             requestURI.startsWith("/css/") || 
             requestURI.startsWith("/js/") || 
             requestURI.startsWith("/images/")) {

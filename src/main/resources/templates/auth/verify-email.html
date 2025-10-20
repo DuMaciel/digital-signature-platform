@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<title>Definir Senha e Verificar Email</title>
+<link th:href="@{/css/style.css}" rel="stylesheet">
+</head>
+<body>
+	<div class="form-container">
+		<!-- Show form if token is valid -->
+		<div th:if="${token != null and error == null}">
+			<h1>Defina Sua Senha</h1>
+			<div class="info-box">
+				<p>Olá <strong th:text="${userName}">Usuário</strong>!</p>
+				<p>Bem-vindo(a) ao <strong>Assinador Digital</strong>!</p>
+				<p>Email: <strong th:text="${userEmail}"></strong></p>
+			</div>
+			<p>Por favor, defina uma senha segura para sua conta:</p>
+			
+			<!-- Error Message -->
+			<div th:if="${error}" class="alert alert-error">
+				<p th:text="${error}"></p>
+			</div>
+			
+			<form th:action="@{/verify-email(token=${token})}" th:object="${passwordSetupDTO}" method="post">
+				<div class="form-field">
+					<label for="password">Senha:</label>
+					<input type="password" id="password" th:field="*{password}" 
+						placeholder="Mínimo 8 caracteres" required>
+					<span th:if="${#fields.hasErrors('password')}" th:errors="*{password}" class="error-message"></span>
+				</div>
+				<div class="form-field">
+					<label for="confirmPassword">Confirme a Senha:</label>
+					<input type="password" id="confirmPassword" th:field="*{confirmPassword}" 
+						placeholder="Digite a senha novamente" required>
+					<span th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}" class="error-message"></span>
+				</div>
+				<div>
+					<button type="submit">Confirmar e Continuar</button>
+				</div>
+			</form>
+			
+			<p class="help-text">
+				<small>
+					<strong>Dica:</strong> Use uma senha forte com pelo menos 8 caracteres, 
+					incluindo letras maiúsculas, minúsculas, números e caracteres especiais.
+				</small>
+			</p>
+			<p class="help-text">
+				<small>Após definir sua senha, você será automaticamente conectado e 
+				solicitado a configurar a autenticação de dois fatores para maior segurança.</small>
+			</p>
+		</div>
+		
+		<!-- Show error if token is invalid -->
+		<div th:if="${success == false or (token == null and error != null)}">
+			<h1>✗ Erro na Verificação</h1>
+			<div class="alert alert-error">
+				<p th:text="${error}">Erro ao verificar email</p>
+			</div>
+			<p>Por favor, verifique se o link está correto ou solicite um novo email de verificação.</p>
+			<div>
+				<a th:href="@{/login}" class="button-link">Voltar ao Login</a>
+			</div>
+		</div>
+	</div>
+</body>
+</html>

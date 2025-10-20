@@ -52,6 +52,40 @@ public class WebExceptionHandler {
     }
 
     /**
+     * Handle EmailNotVerifiedException.
+     * Returns to login page with verification required message.
+     */
+    @ExceptionHandler(EmailNotVerifiedException.class)
+    public String handleEmailNotVerified(EmailNotVerifiedException ex, Model model) {
+        log.warn("EmailNotVerifiedException: {}", ex.getMessage());
+        model.addAttribute("error", ex.getMessage());
+        model.addAttribute("loginDTO", new br.edu.utfpr.td.tsi.projeto_assinador.dto.UserLoginDTO());
+        return "auth/login";
+    }
+
+    /**
+     * Handle InvalidTokenException.
+     * Returns to error page with token error message.
+     */
+    @ExceptionHandler(InvalidTokenException.class)
+    public String handleInvalidToken(InvalidTokenException ex, RedirectAttributes redirectAttributes) {
+        log.warn("InvalidTokenException: {}", ex.getMessage());
+        redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        return "redirect:/login";
+    }
+
+    /**
+     * Handle Invalid2FACodeException.
+     * Returns to 2FA validation page with error message.
+     */
+    @ExceptionHandler(Invalid2FACodeException.class)
+    public String handleInvalid2FACode(Invalid2FACodeException ex, Model model) {
+        log.warn("Invalid2FACodeException: {}", ex.getMessage());
+        model.addAttribute("error", ex.getMessage());
+        return "auth/validate-2fa";
+    }
+
+    /**
      * Handle generic exceptions.
      * Returns to error page or redirects with error message.
      */

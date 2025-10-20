@@ -10,6 +10,7 @@
         <h1>Assinador Digital de PDF</h1>
         <div class="user-info" th:if="${session.loggedUser}">
             <span>Bem-vindo(a), <strong th:text="${session.userName}">Usuário</strong>!</span>
+            <a th:href="@{/profile}" class="profile-btn">Perfil</a>
             <a th:href="@{/logout}" class="logout-btn">Sair</a>
         </div>
         <div th:unless="${session.loggedUser}">
@@ -18,6 +19,15 @@
     </div>
     
     <div class="container">
+        <!-- Success/Info Messages -->
+        <div th:if="${success}" class="alert alert-success">
+            <p th:text="${success}"></p>
+        </div>
+        
+        <div th:if="${info}" class="alert alert-info">
+            <p th:text="${info}"></p>
+        </div>
+        
         <form method="POST" enctype="multipart/form-data" action="/assinar">
             <div class="form-field">
                 <label for="arquivo">Selecione um arquivo PDF:</label>
@@ -37,5 +47,57 @@
             <p th:text="${error}"></p>
         </div>
     </div>
+    
+    <!-- 2FA Recommendation Modal -->
+    <div th:if="${session.show2FAModal}" id="twoFactorModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🔒 Proteja sua conta</h2>
+            </div>
+            <div class="modal-body">
+                <p>Recomendamos fortemente que você ative a <strong>Autenticação de Dois Fatores (2FA)</strong> para adicionar uma camada extra de segurança à sua conta.</p>
+                <p>Com o 2FA ativado, além da senha, você precisará de um código temporário do seu aplicativo autenticador para fazer login.</p>
+                
+                <div class="modal-checkbox">
+                    <input type="checkbox" id="dontShowAgain" name="dontShowAgain" class="modal-checkbox-input">
+                    <label for="dontShowAgain" class="modal-checkbox-label">Não mostrar esta mensagem novamente</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" onclick="closeModal()" class="btn btn-secondary btn-auto">Fechar</button>
+                <a th:href="@{/setup-2fa}" class="btn btn-success btn-auto">Ativar 2FA Agora</a>
+            </div>
+        </div>
+    </div>
+    
+    <script th:inline="javascript">
+        function closeModal() {
+            const dontShowAgain = document.getElementById('dontShowAgain').checked;
+            const modal = document.getElementById('twoFactorModal');
+            
+            // Submit form to backend with hidePermanently parameter
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/hide-2fa-modal';
+            
+            // Add hidePermanently parameter
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'hidePermanently';
+            input.value = dontShowAgain ? 'true' : 'false';
+            form.appendChild(input);
+            
+            document.body.appendChild(form);
+            form.submit();
+        }
+        
+        // Show modal only once per session
+        window.onload = function() {
+            const modal = document.getElementById('twoFactorModal');
+            if (modal) {
+                modal.style.display = 'flex';
+            }
+        };
+    </script>
 </body>
 </html>
