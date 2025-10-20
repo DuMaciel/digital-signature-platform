@@ -71,6 +71,7 @@ public class AuthController {
     	session.setAttribute("loggedUser", user);
     	session.setAttribute("userId", user.getId());
     	session.setAttribute("userName", user.getName());
+    	session.setAttribute("userEmail", user.getEmail());
     	
     	// Check if should show 2FA modal
     	if (userEntity != null && !userEntity.isTwoFactorEnabled() && !userEntity.isHideTwoFactorModal()) {
