@@ -403,6 +403,7 @@ public class AuthController {
     		model.addAttribute("error", "Código inválido. Por favor, tente novamente.");
     		model.addAttribute("userId", userId);
     		model.addAttribute("userName", user.getName());
+    		model.addAttribute("userEmail", user.getEmail());
     		model.addAttribute("validationDTO", new TwoFactorValidationDTO());
     		log.warn("Código 2FA inválido para: {}", user.getEmail());
     		return "auth/validate-2fa";
@@ -421,6 +422,7 @@ public class AuthController {
     	session.setAttribute("loggedUser", userDTO);
     	session.setAttribute("userId", user.getId());
     	session.setAttribute("userName", user.getName());
+		session.setAttribute("userEmail", user.getEmail());
     	
     	log.info("2FA validado com sucesso para: {}", user.getEmail());
     	return "redirect:/";
