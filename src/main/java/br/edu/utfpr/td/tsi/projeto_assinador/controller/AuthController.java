@@ -1,5 +1,7 @@
 package br.edu.utfpr.td.tsi.projeto_assinador.controller;
 
+import java.util.Optional;
+
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -21,410 +23,359 @@ import br.edu.utfpr.td.tsi.projeto_assinador.service.UserService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * Controller for user authentication (login and registration).
  * Handles user-facing pages with Thymeleaf templates.
  */
-@Slf4j
 @Controller
 @RequiredArgsConstructor
 public class AuthController {
-	
+
 	private final UserService userService;
 	private final UserRepository userRepository;
-	
+
+	private static final String REDIRECT_LOGIN = "redirect:/login";
+	private static final String REDIRECT_HOME = "redirect:/";
+	private static final String REDIRECT_PROFILE = "redirect:/profile";
+	private static final String VERIFY_EMAIL_VIEW = "auth/verify-email";
+	private static final String SETUP_2FA_VIEW = "auth/setup-2fa";
+	private static final String VALIDATE_2FA_VIEW = "auth/validate-2fa";
+
 	@GetMapping("/login")
-    public String showLoginPage(Model model) {
+	public String showLoginPage(Model model) {
 		if (!model.containsAttribute("loginDTO")) {
 			model.addAttribute("loginDTO", new UserLoginDTO());
 		}
 		return "auth/login";
-    }
+	}
 
-    @PostMapping("/login")
-    public String login(
-    		@Valid @ModelAttribute("loginDTO") UserLoginDTO loginDTO,
-    		BindingResult bindingResult,
-    		HttpSession session,
-    		Model model) {
-    	
-    	if (bindingResult.hasErrors()) {
-    		model.addAttribute("error", "Por favor, preencha todos os campos corretamente");
-    		return "auth/login";
-    	}
-    	
-    	log.info("Tentativa de login para email: {}", loginDTO.getEmail());
-    	UserResponseDTO user = userService.authenticateUser(loginDTO);
-    	
-    	// Check if 2FA is enabled
-    	User userEntity = userRepository.findByEmail(user.getEmail()).orElse(null);
-    	if (userEntity != null && userEntity.isTwoFactorEnabled()) {
-    		// Store user ID temporarily for 2FA validation
-    		session.setAttribute("tempUserId", user.getId());
-    		log.info("2FA requerido para usuário: {}", user.getEmail());
-    		return "redirect:/validate-2fa";
-    	}
-    	
-    	// Login successful (2FA not enabled) - complete session
-    	session.setAttribute("loggedUser", user);
-    	session.setAttribute("userId", user.getId());
-    	session.setAttribute("userName", user.getName());
-    	session.setAttribute("userEmail", user.getEmail());
-    	
-    	// Check if should show 2FA modal
-    	if (userEntity != null && !userEntity.isTwoFactorEnabled() && !userEntity.isHideTwoFactorModal()) {
-    		session.setAttribute("show2FAModal", true);
-    	}
-    	
-    	log.info("Login bem-sucedido para usuário: {}", user.getEmail());
-    	return "redirect:/";
-    }
+	@PostMapping("/login")
+	public String login(
+			@Valid @ModelAttribute("loginDTO") UserLoginDTO loginDTO,
+			BindingResult bindingResult,
+			HttpSession session,
+			Model model) {
 
-    @GetMapping("/register")
-    public String showRegistrationPage(Model model) {
-    	if (!model.containsAttribute("registrationDTO")) {
-    		model.addAttribute("registrationDTO", new UserRegistrationDTO());
-    	}
-    	return "auth/register";
-    }
+		if (bindingResult.hasErrors()) {
+			model.addAttribute("error", "Por favor, preencha todos os campos corretamente");
+			return "auth/login";
+		}
 
-    @PostMapping("/register")
-    public String register(
-    		@Valid @ModelAttribute("registrationDTO") UserRegistrationDTO registrationDTO,
-    		BindingResult bindingResult,
-    		RedirectAttributes redirectAttributes,
-    		Model model) {
-    	
-    	if (bindingResult.hasErrors()) {
-    		model.addAttribute("error", "Por favor, corrija os erros no formulário");
-    		return "auth/register";
-    	}
-    	
-    	log.info("Tentativa de registro para email: {}", registrationDTO.getEmail());
-    	UserResponseDTO user = userService.registerUser(registrationDTO);
-    	
-    	log.info("Registro bem-sucedido para usuário: {}", user.getEmail());
-    	redirectAttributes.addFlashAttribute("success", 
-    		"Cadastro realizado! Verifique seu email para confirmar sua conta e definir sua senha.");
-    	return "redirect:/login";
-    }
-    
-    @GetMapping("/logout")
-    public String logout(HttpSession session, RedirectAttributes redirectAttributes) {
-    	String userName = (String) session.getAttribute("userName");
-    	session.invalidate();
-    	
-    	log.info("Usuário desconectado: {}", userName);
-    	redirectAttributes.addFlashAttribute("success", "Logout realizado com sucesso!");
-    	return "redirect:/login";
-    }
-    
-    @GetMapping("/verify-email")
-    public String verifyEmail(@RequestParam("token") String token, Model model) {
-    	log.info("Acessando página de verificação de email com token");
-    	
-    	try {
-    		UserResponseDTO user = userService.verifyEmailToken(token);
-    		model.addAttribute("token", token);
-    		model.addAttribute("userEmail", user.getEmail());
-    		model.addAttribute("userName", user.getName());
-    		model.addAttribute("passwordSetupDTO", new PasswordSetupDTO());
-    		log.info("Token válido, exibindo formulário de senha para: {}", user.getEmail());
-    		return "auth/verify-email";
-    	} catch (Exception e) {
-    		model.addAttribute("success", false);
-    		model.addAttribute("error", e.getMessage());
-    		log.error("Erro na verificação de email: {}", e.getMessage());
-    		return "auth/verify-email";
-    	}
-    }
-    
-    @PostMapping("/verify-email")
-    public String setPasswordAndVerify(
-    		@RequestParam("token") String token,
-    		@Valid @ModelAttribute("passwordSetupDTO") PasswordSetupDTO passwordSetupDTO,
-    		BindingResult bindingResult,
-    		HttpSession session,
-    		Model model,
-    		RedirectAttributes redirectAttributes) {
-    	
-    	if (bindingResult.hasErrors()) {
-    		try {
-    			UserResponseDTO user = userService.verifyEmailToken(token);
-    			model.addAttribute("token", token);
-    			model.addAttribute("userEmail", user.getEmail());
-    			model.addAttribute("userName", user.getName());
-    			model.addAttribute("error", "Por favor, corrija os erros no formulário");
-    			return "auth/verify-email";
-    		} catch (Exception e) {
-    			model.addAttribute("success", false);
-    			model.addAttribute("error", e.getMessage());
-    			return "auth/verify-email";
-    		}
-    	}
-    	
-    	// Check if passwords match
-    	if (!passwordSetupDTO.getPassword().equals(passwordSetupDTO.getConfirmPassword())) {
-    		try {
-    			UserResponseDTO user = userService.verifyEmailToken(token);
-    			model.addAttribute("token", token);
-    			model.addAttribute("userEmail", user.getEmail());
-    			model.addAttribute("userName", user.getName());
-    			model.addAttribute("error", "As senhas não coincidem");
-    			model.addAttribute("passwordSetupDTO", new PasswordSetupDTO());
-    			return "auth/verify-email";
-    		} catch (Exception e) {
-    			model.addAttribute("success", false);
-    			model.addAttribute("error", e.getMessage());
-    			return "auth/verify-email";
-    		}
-    	}
-    	
-    	try {
-    		// Set password and verify email
-    		UserResponseDTO user = userService.setPasswordAndVerifyEmail(token, passwordSetupDTO.getPassword());
-    		
-    		// Auto-login: Set full session immediately after password setup
-    		session.setAttribute("loggedUser", user);
-    		session.setAttribute("userId", user.getId());
-    		session.setAttribute("userName", user.getName());
+		UserResponseDTO user = userService.authenticateUser(loginDTO);
+
+		// Check if 2FA is enabled
+		User userEntity = userRepository.findByEmail(user.getEmail()).orElse(null);
+		if (userEntity != null && userEntity.isTwoFactorEnabled()) {
+			// Store user ID temporarily for 2FA validation
+			session.setAttribute("tempUserId", user.getId());
+			return "redirect:/validate-2fa";
+		}
+
+		// Login successful (2FA not enabled) - complete session
+		setLoginSession(session, user);
+
+		// Check if should show 2FA modal
+		if (userEntity != null && !userEntity.isTwoFactorEnabled() && !userEntity.isHideTwoFactorModal()) {
 			session.setAttribute("show2FAModal", true);
-    		
-    		log.info("Senha definida e usuário logado automaticamente: {}", user.getEmail());
-    		redirectAttributes.addFlashAttribute("success", 
-    			"Email verificado com sucesso! Você está agora logado.");
-    		return "redirect:/";
-    	} catch (Exception e) {
-    		try {
-    			UserResponseDTO user = userService.verifyEmailToken(token);
-    			model.addAttribute("token", token);
-    			model.addAttribute("userEmail", user.getEmail());
-    			model.addAttribute("userName", user.getName());
-    			model.addAttribute("error", e.getMessage());
-    			model.addAttribute("passwordSetupDTO", new PasswordSetupDTO());
-    			return "auth/verify-email";
-    		} catch (Exception ex) {
-    			model.addAttribute("success", false);
-    			model.addAttribute("error", ex.getMessage());
-    			return "auth/verify-email";
-    		}
-    	}
-    }
-    
-    @GetMapping("/setup-2fa")
-    public String showSetup2FA(HttpSession session, Model model, RedirectAttributes redirectAttributes) {
-    	// Check if user is logged in
-    	String userId = (String) session.getAttribute("userId");
-    	
-    	if (userId == null) {
-    		redirectAttributes.addFlashAttribute("error", "Você precisa estar logado para configurar 2FA.");
-    		return "redirect:/login";
-    	}
-    	
-    	// Check if 2FA is already enabled
-    	User userEntity = userRepository.findById(userId).orElse(null);
-    	if (userEntity == null) {
-    		redirectAttributes.addFlashAttribute("error", "Usuário não encontrado.");
-    		return "redirect:/login";
-    	}
-    	
-    	if (userEntity.isTwoFactorEnabled()) {
-    		redirectAttributes.addFlashAttribute("info", "2FA já está configurado para esta conta.");
-    		return "redirect:/";
-    	}
-    	
-    	// Generate 2FA secret and QR code
-    	TwoFactorSetupDTO setupDTO = userService.generate2FASecret(userId);
-    	model.addAttribute("qrCode", setupDTO.getQrCodeBase64());
-    	model.addAttribute("secret", setupDTO.getManualEntryKey());
-    	model.addAttribute("userName", userEntity.getName());
-    	model.addAttribute("validationDTO", new TwoFactorValidationDTO());
-    	
-    	log.info("Exibindo página de configuração 2FA (opcional) para: {}", userEntity.getEmail());
-    	return "auth/setup-2fa";
-    }
-    
-    @PostMapping("/setup-2fa")
-    public String setup2FA(
-    		@Valid @ModelAttribute("validationDTO") TwoFactorValidationDTO validationDTO,
-    		BindingResult bindingResult,
-    		HttpSession session,
-    		Model model,
-    		RedirectAttributes redirectAttributes) {
-    	
-    	String userId = (String) session.getAttribute("userId");
-    	
-    	if (userId == null) {
-    		redirectAttributes.addFlashAttribute("error", "Você precisa estar logado para configurar 2FA.");
-    		return "redirect:/login";
-    	}
-    	
-    	// Get user from database
-    	User userEntity = userRepository.findById(userId).orElse(null);
-    	if (userEntity == null) {
-    		redirectAttributes.addFlashAttribute("error", "Usuário não encontrado.");
-    		return "redirect:/login";
-    	}
-    	
-    	if (bindingResult.hasErrors()) {
-    		model.addAttribute("error", "Por favor, insira um código válido de 6 dígitos");
-    		// Regenerate QR code for display
-    		TwoFactorSetupDTO setupDTO = userService.generate2FASecret(userId);
-    		model.addAttribute("qrCode", setupDTO.getQrCodeBase64());
-    		model.addAttribute("secret", setupDTO.getManualEntryKey());
-    		model.addAttribute("userName", userEntity.getName());
-    		return "auth/setup-2fa";
-    	}
-    	
-    	try {
-    		UserResponseDTO user = userService.enable2FA(userId, validationDTO.getCode());
-    		
-    		log.info("2FA configurado com sucesso para: {}", user.getEmail());
-    		redirectAttributes.addFlashAttribute("success", "Autenticação de dois fatores configurada com sucesso!");
-    		return "redirect:/";
-    	} catch (Exception e) {
-    		model.addAttribute("error", e.getMessage());
-    		// Regenerate QR code for display
-    		TwoFactorSetupDTO setupDTO = userService.generate2FASecret(userId);
-    		model.addAttribute("qrCode", setupDTO.getQrCodeBase64());
-    		model.addAttribute("secret", setupDTO.getManualEntryKey());
-    		model.addAttribute("userName", userEntity.getName());
-    		return "auth/setup-2fa";
-    	}
-    }
+		}
+
+		return REDIRECT_HOME;
+	}
+
+	@GetMapping("/register")
+	public String showRegistrationPage(Model model) {
+		if (!model.containsAttribute("registrationDTO")) {
+			model.addAttribute("registrationDTO", new UserRegistrationDTO());
+		}
+		return "auth/register";
+	}
+
+	@PostMapping("/register")
+	public String register(
+			@Valid @ModelAttribute("registrationDTO") UserRegistrationDTO registrationDTO,
+			BindingResult bindingResult,
+			RedirectAttributes redirectAttributes,
+			Model model) {
+
+		if (bindingResult.hasErrors()) {
+			model.addAttribute("error", "Por favor, corrija os erros no formulário");
+			return "auth/register";
+		}
+
+		userService.registerUser(registrationDTO);
+		redirectAttributes.addFlashAttribute("success",
+				"Cadastro realizado! Verifique seu email para confirmar sua conta e definir sua senha.");
+		return REDIRECT_LOGIN;
+	}
+
+	@GetMapping("/logout")
+	public String logout(HttpSession session, RedirectAttributes redirectAttributes) {
+		session.invalidate();
+
+		redirectAttributes.addFlashAttribute("success", "Logout realizado com sucesso!");
+		return REDIRECT_LOGIN;
+	}
+
+	@GetMapping("/verify-email")
+	public String verifyEmail(@RequestParam("token") String token, Model model) {
+		populateVerifyEmailModel(token, model);
+		return VERIFY_EMAIL_VIEW;
+	}
+
+	@PostMapping("/verify-email")
+	public String setPasswordAndVerify(
+			@RequestParam("token") String token,
+			@Valid @ModelAttribute("passwordSetupDTO") PasswordSetupDTO passwordSetupDTO,
+			BindingResult bindingResult,
+			HttpSession session,
+			Model model,
+			RedirectAttributes redirectAttributes) {
+
+		if (bindingResult.hasErrors()) {
+			if (populateVerifyEmailModel(token, model)) {
+				model.addAttribute("error", "Por favor, corrija os erros no formulário");
+			}
+			return VERIFY_EMAIL_VIEW;
+		}
+
+		if (!passwordSetupDTO.getPassword().equals(passwordSetupDTO.getConfirmPassword())) {
+			if (populateVerifyEmailModel(token, model)) {
+				model.addAttribute("passwordSetupDTO", new PasswordSetupDTO());
+				model.addAttribute("error", "As senhas não coincidem");
+			}
+			return VERIFY_EMAIL_VIEW;
+		}
+
+		try {
+			UserResponseDTO user = userService.setPasswordAndVerifyEmail(token, passwordSetupDTO.getPassword());
+			setLoginSession(session, user);
+			session.setAttribute("show2FAModal", true);
+
+			redirectAttributes.addFlashAttribute("success",
+					"Email verificado com sucesso! Você está agora logado.");
+			return REDIRECT_HOME;
+		} catch (Exception e) {
+			if (populateVerifyEmailModel(token, model)) {
+				model.addAttribute("passwordSetupDTO", new PasswordSetupDTO());
+				model.addAttribute("error", e.getMessage());
+			}
+			return VERIFY_EMAIL_VIEW;
+		}
+	}
+
+	@GetMapping("/setup-2fa")
+	public String showSetup2FA(HttpSession session, Model model, RedirectAttributes redirectAttributes) {
+		User user = resolveLoggedUser(session, redirectAttributes,
+				"Você precisa estar logado para configurar 2FA.");
+		if (user == null) {
+			return REDIRECT_LOGIN;
+		}
+
+		if (user.isTwoFactorEnabled()) {
+			redirectAttributes.addFlashAttribute("info", "2FA já está configurado para esta conta.");
+			return REDIRECT_HOME;
+		}
+
+		return renderSetup2faForm(user, model);
+	}
+
+	@PostMapping("/setup-2fa")
+	public String setup2FA(
+			@Valid @ModelAttribute("validationDTO") TwoFactorValidationDTO validationDTO,
+			BindingResult bindingResult,
+			HttpSession session,
+			Model model,
+			RedirectAttributes redirectAttributes) {
+
+		User user = resolveLoggedUser(session, redirectAttributes,
+				"Você precisa estar logado para configurar 2FA.");
+		if (user == null) {
+			return REDIRECT_LOGIN;
+		}
+
+		if (bindingResult.hasErrors()) {
+			model.addAttribute("error", "Por favor, insira um código válido de 6 dígitos");
+			return renderSetup2faForm(user, model);
+		}
+
+		try {
+			userService.enable2FA(user.getId(), Integer.parseInt(validationDTO.getCode()));
+
+			redirectAttributes.addFlashAttribute("success", "Autenticação de dois fatores configurada com sucesso!");
+			return REDIRECT_HOME;
+		} catch (Exception e) {
+			model.addAttribute("error", e.getMessage());
+			return renderSetup2faForm(user, model);
+		}
+	}
 
 	@PostMapping("/disable-2fa")
-    public String disable2FA(HttpSession session, RedirectAttributes redirectAttributes) {
-        String userId = (String) session.getAttribute("userId");
-        
-        if (userId == null) {
-            redirectAttributes.addFlashAttribute("error", "Você precisa estar logado.");
-            return "redirect:/login";
-        }
-        
-        try {
-            userService.disable2FA(userId);
-            userService.setHideTwoFactorModal(userId, false);
-            log.info("2FA desabilitado para usuário: {}", userId);
-            redirectAttributes.addFlashAttribute("success", "Autenticação de dois fatores desabilitada com sucesso!");
-            return "redirect:/profile";
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("error", e.getMessage());
-            return "redirect:/profile";
-        }
-    }
-    
-    @PostMapping("/hide-2fa-modal")
-    public String hide2FAModal(
-    		@RequestParam(value = "hidePermanently", required = false, defaultValue = "false") boolean hidePermanently,
-    		HttpSession session, 
-    		RedirectAttributes redirectAttributes) {
-    	String userId = (String) session.getAttribute("userId");
-    	
-    	if (userId == null) {
-    		redirectAttributes.addFlashAttribute("error", "Você precisa estar logado.");
-    		return "redirect:/login";
-    	}
-    	
-    	// Always remove from session (marks as shown in this session)
-    	session.removeAttribute("show2FAModal");
-    	
-    	// If user wants to hide permanently, update database
-    	if (hidePermanently) {
-    		try {
-    			userService.setHideTwoFactorModal(userId, true);
-    			log.info("Usuário optou por não ver mais o modal 2FA permanentemente: {}", userId);
-    		} catch (Exception e) {
-    			log.error("Erro ao definir preferência permanente de modal 2FA: {}", e.getMessage());
-    		}
-    	} else {
-    		log.info("Modal 2FA marcado como visualizado para esta sessão: {}", userId);
-    	}
-    	
-    	return "redirect:/";
-    }
-    
-    @GetMapping("/validate-2fa")
-    public String showValidate2FA(HttpSession session, Model model, RedirectAttributes redirectAttributes) {
-		String userId = session.getAttribute("tempUserId") != null ? (String) session.getAttribute("tempUserId") : null;
-		if (userId == null) {
-			redirectAttributes.addFlashAttribute("error", "Usuário não encontrado.");
-			return "redirect:/login";
+	public String disable2FA(HttpSession session, RedirectAttributes redirectAttributes) {
+		User user = resolveLoggedUser(session, redirectAttributes, "Você precisa estar logado.");
+		if (user == null) {
+			return REDIRECT_LOGIN;
 		}
 
-    	User user = userRepository.findById(userId).orElse(null);
-    	
-    	if (user == null) {
-    		redirectAttributes.addFlashAttribute("error", "Usuário não encontrado.");
-    		return "redirect:/login";
-    	}
-    	
-    	model.addAttribute("userId", userId);
-    	model.addAttribute("userName", user.getName());
-    	model.addAttribute("validationDTO", new TwoFactorValidationDTO());
-    	
-    	log.info("Exibindo página de validação 2FA para: {}", user.getEmail());
-    	return "auth/validate-2fa";
-    }
-    
-    @PostMapping("/validate-2fa")
-    public String validate2FA(
-    		@Valid @ModelAttribute("validationDTO") TwoFactorValidationDTO validationDTO,
-    		BindingResult bindingResult,
-    		HttpSession session,
-    		Model model,
-    		RedirectAttributes redirectAttributes) {
-
-		String userId = session.getAttribute("tempUserId") != null ? (String) session.getAttribute("tempUserId") : null;
-		if (userId == null) {
-			redirectAttributes.addFlashAttribute("error", "Usuário não encontrado.");
-			return "redirect:/login";
+		try {
+			userService.disable2FA(user.getId());
+			userService.setHideTwoFactorModal(user.getId(), false);
+			redirectAttributes.addFlashAttribute("success", "Autenticação de dois fatores desabilitada com sucesso!");
+			return REDIRECT_PROFILE;
+		} catch (Exception e) {
+			redirectAttributes.addFlashAttribute("error", e.getMessage());
+			return REDIRECT_PROFILE;
 		}
-    	
-    	User user = userRepository.findById(userId).orElse(null);
-    	
-    	if (user == null) {
-    		redirectAttributes.addFlashAttribute("error", "Usuário não encontrado.");
-    		return "redirect:/login";
-    	}
-    	
-    	if (bindingResult.hasErrors()) {
-    		model.addAttribute("error", "Por favor, insira um código válido de 6 dígitos");
-    		model.addAttribute("userId", userId);
-    		model.addAttribute("userName", user.getName());
-    		return "auth/validate-2fa";
-    	}
-    	
-    	boolean isValid = userService.validate2FA(userId, validationDTO.getCode());
-    	
-    	if (!isValid) {
-    		model.addAttribute("error", "Código inválido. Por favor, tente novamente.");
-    		model.addAttribute("userId", userId);
-    		model.addAttribute("userName", user.getName());
-    		model.addAttribute("userEmail", user.getEmail());
-    		model.addAttribute("validationDTO", new TwoFactorValidationDTO());
-    		log.warn("Código 2FA inválido para: {}", user.getEmail());
-    		return "auth/validate-2fa";
-    	}
-    	
-    	// Complete login: set full session
-    	UserResponseDTO userDTO = UserResponseDTO.builder()
-    		.id(user.getId())
-    		.name(user.getName())
-    		.email(user.getEmail())
-    		.createdAt(user.getCreatedAt())
-    		.updatedAt(user.getUpdatedAt())
-    		.build();
-    	
-    	session.removeAttribute("tempUserId");
-    	session.setAttribute("loggedUser", userDTO);
-    	session.setAttribute("userId", user.getId());
-    	session.setAttribute("userName", user.getName());
+	}
+
+	@PostMapping("/hide-2fa-modal")
+	public String hide2FAModal(
+			@RequestParam(value = "hidePermanently", required = false, defaultValue = "false") boolean hidePermanently,
+			HttpSession session,
+			RedirectAttributes redirectAttributes) {
+		User user = resolveLoggedUser(session, redirectAttributes, "Você precisa estar logado.");
+		if (user == null) {
+			return REDIRECT_LOGIN;
+		}
+
+		// Always remove from session (marks as shown in this session)
+		session.removeAttribute("show2FAModal");
+
+		// If user wants to hide permanently, update database
+		if (hidePermanently) {
+			try {
+				userService.setHideTwoFactorModal(user.getId(), true);
+			} catch (Exception ignored) {
+			}
+		}
+
+		return REDIRECT_HOME;
+	}
+
+	@GetMapping("/validate-2fa")
+	public String showValidate2FA(HttpSession session, Model model, RedirectAttributes redirectAttributes) {
+		User user = resolveTempUser(session, redirectAttributes);
+		if (user == null) {
+			return REDIRECT_LOGIN;
+		}
+
+		return renderValidate2faForm(user, model);
+	}
+
+	@PostMapping("/validate-2fa")
+	public String validate2FA(
+			@Valid @ModelAttribute("validationDTO") TwoFactorValidationDTO validationDTO,
+			BindingResult bindingResult,
+			HttpSession session,
+			Model model,
+			RedirectAttributes redirectAttributes) {
+
+		User user = resolveTempUser(session, redirectAttributes);
+		if (user == null) {
+			return REDIRECT_LOGIN;
+		}
+
+		if (bindingResult.hasErrors()) {
+			model.addAttribute("error", "Por favor, insira um código válido de 6 dígitos");
+			apply2faValidationContext(model, user);
+			return VALIDATE_2FA_VIEW;
+		}
+
+		boolean isValid = userService.validate2FA(user.getId(), Integer.parseInt(validationDTO.getCode()));
+
+		if (!isValid) {
+			model.addAttribute("error", "Código inválido. Por favor, tente novamente.");
+			apply2faValidationContext(model, user);
+			model.addAttribute("userEmail", user.getEmail());
+			model.addAttribute("validationDTO", new TwoFactorValidationDTO());
+			return VALIDATE_2FA_VIEW;
+		}
+
+		// Complete login: set full session
+		UserResponseDTO userDTO = UserResponseDTO.builder()
+				.id(user.getId())
+				.name(user.getName())
+				.email(user.getEmail())
+				.createdAt(user.getCreatedAt())
+				.updatedAt(user.getUpdatedAt())
+				.build();
+
+		session.removeAttribute("tempUserId");
+		setLoginSession(session, userDTO);
+
+		return REDIRECT_HOME;
+	}
+
+	private boolean populateVerifyEmailModel(String token, Model model) {
+		try {
+			UserResponseDTO user = userService.verifyEmailToken(token);
+			model.addAttribute("token", token);
+			model.addAttribute("userEmail", user.getEmail());
+			model.addAttribute("userName", user.getName());
+			if (!model.containsAttribute("passwordSetupDTO")) {
+				model.addAttribute("passwordSetupDTO", new PasswordSetupDTO());
+			}
+			return true;
+		} catch (Exception e) {
+			model.addAttribute("success", false);
+			model.addAttribute("error", e.getMessage());
+			return false;
+		}
+	}
+
+	private void setLoginSession(HttpSession session, UserResponseDTO user) {
+		session.setAttribute("loggedUser", user);
+		session.setAttribute("userId", user.getId());
+		session.setAttribute("userName", user.getName());
 		session.setAttribute("userEmail", user.getEmail());
-    	
-    	log.info("2FA validado com sucesso para: {}", user.getEmail());
-    	return "redirect:/";
-    }
+	}
+
+	private User resolveLoggedUser(HttpSession session, RedirectAttributes redirectAttributes, String message) {
+		return getSessionAttribute(session, "userId", message, redirectAttributes)
+				.flatMap(id -> findUser(id, redirectAttributes))
+				.orElse(null);
+	}
+
+	private User resolveTempUser(HttpSession session, RedirectAttributes redirectAttributes) {
+		return getSessionAttribute(session, "tempUserId", "Usuário não encontrado.", redirectAttributes)
+				.flatMap(id -> findUser(id, redirectAttributes))
+				.orElse(null);
+	}
+
+	private Optional<String> getSessionAttribute(HttpSession session, String attributeName, String errorMessage,
+			RedirectAttributes redirectAttributes) {
+		String value = (String) session.getAttribute(attributeName);
+		if (value == null) {
+			redirectAttributes.addFlashAttribute("error", errorMessage);
+		}
+		return Optional.ofNullable(value);
+	}
+
+	private Optional<User> findUser(String userId, RedirectAttributes redirectAttributes) {
+		Optional<User> userOpt = userRepository.findById(userId);
+		if (userOpt.isEmpty()) {
+			redirectAttributes.addFlashAttribute("error", "Usuário não encontrado.");
+		}
+		return userOpt;
+	}
+
+	private String renderSetup2faForm(User user, Model model) {
+		TwoFactorSetupDTO setupDTO = userService.generate2FASecret(user.getId());
+		model.addAttribute("qrCode", setupDTO.getQrCodeBase64());
+		model.addAttribute("secret", setupDTO.getManualEntryKey());
+		model.addAttribute("userName", user.getName());
+		model.addAttribute("validationDTO", new TwoFactorValidationDTO());
+		return SETUP_2FA_VIEW;
+	}
+
+	private String renderValidate2faForm(User user, Model model) {
+		apply2faValidationContext(model, user);
+		model.addAttribute("validationDTO", new TwoFactorValidationDTO());
+		return VALIDATE_2FA_VIEW;
+	}
+
+	private void apply2faValidationContext(Model model, User user) {
+		model.addAttribute("userId", user.getId());
+		model.addAttribute("userName", user.getName());
+	}
 }

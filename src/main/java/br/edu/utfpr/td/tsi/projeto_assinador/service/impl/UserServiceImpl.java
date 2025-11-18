@@ -28,7 +28,8 @@ import java.util.Optional;
 
 /**
  * Implementation of UserService interface.
- * Handles user management operations including registration, authentication, and CRUD operations.
+ * Handles user management operations including registration, authentication,
+ * and CRUD operations.
  */
 @Slf4j
 @Service
@@ -51,7 +52,8 @@ public class UserServiceImpl implements UserService {
             throw new UserAlreadyExistsException("Já existe um usuário cadastrado com este email");
         }
 
-        // If user exists but email is not verified, delete the old registration and allow re-registration
+        // If user exists but email is not verified, delete the old registration and
+        // allow re-registration
         if (existingUser.isPresent() && !existingUser.get().isEmailVerified()) {
             log.info("Removendo registro não verificado anterior para email: {}", registrationDTO.getEmail());
             userRepository.delete(existingUser.get());
@@ -103,9 +105,8 @@ public class UserServiceImpl implements UserService {
         if (!user.isEmailVerified()) {
             log.warn("Tentativa de login com email não verificado: {}", loginDTO.getEmail());
             throw new EmailNotVerifiedException(
-                "Por favor, verifique seu email antes de fazer login. " +
-                "Verifique sua caixa de entrada e spam."
-            );
+                    "Por favor, verifique seu email antes de fazer login. " +
+                            "Verifique sua caixa de entrada e spam.");
         }
 
         log.info("Usuário autenticado com sucesso: {}", user.getId());
@@ -117,21 +118,8 @@ public class UserServiceImpl implements UserService {
     public UserResponseDTO verifyEmailToken(String token) {
         log.info("Verificando token de email");
 
-        User user = userRepository.findAll().stream()
-                .filter(u -> token.equals(u.getEmailVerificationToken()))
-                .findFirst()
-                .orElseThrow(() -> {
-                    log.warn("Token de verificação inválido");
-                    return new InvalidTokenException("Token de verificação inválido ou expirado");
-                });
+        User user = getValidUserForVerification(token);
 
-        // Check if token is expired
-        if (user.getEmailVerificationExpiry().isBefore(LocalDateTime.now())) {
-            log.warn("Token de verificação expirado para usuário: {}", user.getEmail());
-            throw new InvalidTokenException("Token de verificação expirado. Solicite um novo email de verificação.");
-        }
-
-        // Just return user info, don't verify yet (will be done when password is set)
         log.info("Token válido para usuário: {}", user.getEmail());
         return mapToResponseDTO(user);
     }
@@ -141,19 +129,7 @@ public class UserServiceImpl implements UserService {
     public UserResponseDTO setPasswordAndVerifyEmail(String token, String password) {
         log.info("Definindo senha e verificando email com token");
 
-        User user = userRepository.findAll().stream()
-                .filter(u -> token.equals(u.getEmailVerificationToken()))
-                .findFirst()
-                .orElseThrow(() -> {
-                    log.warn("Token de verificação inválido");
-                    return new InvalidTokenException("Token de verificação inválido ou expirado");
-                });
-
-        // Check if token is expired
-        if (user.getEmailVerificationExpiry().isBefore(LocalDateTime.now())) {
-            log.warn("Token de verificação expirado para usuário: {}", user.getEmail());
-            throw new InvalidTokenException("Token de verificação expirado. Solicite um novo email de verificação.");
-        }
+        User user = getValidUserForVerification(token);
 
         // Check if already verified
         if (user.isEmailVerified()) {
@@ -187,7 +163,7 @@ public class UserServiceImpl implements UserService {
 
         // Generate secret
         String secret = twoFactorAuthService.generateSecretKey();
-        
+
         // Save secret to user (but don't enable 2FA yet)
         user.setTwoFactorSecret(secret);
         user.updateTimestamp();
@@ -255,7 +231,7 @@ public class UserServiceImpl implements UserService {
 
         boolean isValid = twoFactorAuthService.validateCode(user.getTwoFactorSecret(), code);
         log.info("Validação 2FA para usuário {}: {}", userId, isValid ? "sucesso" : "falhou");
-        
+
         return isValid;
     }
 
@@ -328,6 +304,22 @@ public class UserServiceImpl implements UserService {
                 });
 
         return mapToResponseDTO(user);
+    }
+
+    private User getValidUserForVerification(String token) {
+        User user = userRepository.findByEmailVerificationToken(token)
+                .orElseThrow(() -> {
+                    log.warn("Token de verificação inválido");
+                    return new InvalidTokenException("Token de verificação inválido ou expirado");
+                });
+
+        LocalDateTime expiry = user.getEmailVerificationExpiry();
+        if (expiry == null || expiry.isBefore(LocalDateTime.now())) {
+            log.warn("Token de verificação expirado para usuário: {}", user.getEmail());
+            throw new InvalidTokenException("Token de verificação expirado. Solicite um novo email de verificação.");
+        }
+
+        return user;
     }
 
     /**
