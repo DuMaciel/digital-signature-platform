@@ -124,6 +124,12 @@
 			<artifactId>commons-lang3</artifactId>
 		</dependency>
 
+		<!-- HTML to PDF rendering for signature stamp -->
+		<dependency>
+			<groupId>com.openhtmltopdf</groupId>
+			<artifactId>openhtmltopdf-pdfbox</artifactId>
+			<version>1.0.10</version>
+		</dependency>
 	</dependencies>
 
 </project>

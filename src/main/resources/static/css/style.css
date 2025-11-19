@@ -553,6 +553,169 @@ button:hover {
     margin: var(--space-5) auto;
 }
 
+.preview-container {
+    max-width: 62rem;
+}
+
+.preview-info {
+    text-align: left;
+    margin-bottom: var(--space-4);
+    color: var(--text-secondary);
+}
+
+.pdf-preview-wrapper {
+    position: relative;
+    display: inline-block;
+    background: var(--gray-100);
+    border-radius: var(--radius-xl);
+    padding: 0;
+    box-shadow: var(--shadow-lg);
+    overflow: auto;
+    border: 1px solid var(--gray-200);
+    max-width: 100%;
+}
+
+#pdfCanvas {
+    display: block;
+    background: white;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+}
+
+.page-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--space-4) 0 0;
+    flex-wrap: nowrap;
+    justify-content: center;
+    overflow-x: auto;
+}
+
+.page-number-group {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: nowrap;
+}
+
+.page-button,
+.page-controls .page-nav {
+    min-width: 2.5rem;
+    justify-content: center;
+    padding-left: var(--space-3);
+    padding-right: var(--space-3);
+}
+
+.page-controls .page-nav {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: white;
+    border: 1px solid var(--gray-300);
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--transition);
+    box-shadow: none;
+}
+
+.page-controls .page-nav:hover:not(:disabled) {
+    border-color: var(--primary-500);
+    color: var(--primary-600);
+    transform: translateY(-1px);
+}
+
+.page-controls .page-nav:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.page-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: white;
+    border: 1px solid var(--gray-300);
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--transition);
+}
+
+.page-button:hover {
+    border-color: var(--primary-500);
+    color: var(--primary-600);
+    transform: translateY(-1px);
+}
+
+.page-button.active {
+    background: linear-gradient(135deg, var(--primary-600), var(--primary-700));
+    border-color: transparent;
+    color: white;
+    box-shadow: var(--shadow-sm);
+    transform: translateY(0);
+}
+
+.page-button:disabled {
+    cursor: default;
+    opacity: 1;
+    transform: none;
+}
+
+.page-total {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+
+.signature-overlay--interactive {
+    position: absolute;
+    cursor: grab;
+    user-select: none;
+    pointer-events: auto;
+}
+
+.signature-overlay--interactive::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px dotted rgba(33, 150, 243, 0.65);
+    border-radius: 9pt;
+    pointer-events: none;
+    transition: opacity var(--transition), border-color var(--transition);
+}
+
+.signature-overlay--interactive.dragging::after,
+.signature-overlay.dragging::after {
+    opacity: 0.75;
+    border-color: rgba(33, 150, 243, 0.9);
+}
+
+.signature-overlay.dragging {
+    cursor: grabbing;
+}
+
+.preview-actions {
+    margin-top: var(--space-6);
+}
+
+.preview-buttons {
+    display: flex;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+}
+
 /* ============================================
    TEXT UTILITIES
    ============================================ */

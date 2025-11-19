@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8" />
+    <style th:fragment="stampStyles">
+        @page {
+            size: 250pt 80pt;
+            margin: 0;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Helvetica, Arial, sans-serif;
+            background: transparent;
+        }
+
+        .signature-overlay {
+            width: 100%;
+            height: 100%;
+            padding: 4pt;
+            display: table;
+            table-layout: fixed;
+            box-sizing: border-box;
+        }
+
+        .signature-overlay-logo {
+            display: table-cell;
+            width: 48pt;
+            text-align: center;
+            vertical-align: middle;
+            padding: 4pt;
+            box-sizing: border-box;
+        }
+
+        .signature-overlay-logo img {
+            max-width: 38pt;
+            max-height: 38pt;
+        }
+
+        .signature-overlay-text {
+            display: table-cell;
+            vertical-align: middle;
+            padding: 0 10pt;
+            color: #1a202c;
+            font-size: 8pt;
+            line-height: 1.35;
+            box-sizing: border-box;
+        }
+
+        .signature-overlay-label {
+            font-size: 7pt;
+            color: #4a5568;
+            letter-spacing: 0.02em;
+        }
+
+        .signature-overlay-name {
+            font-size: 9pt;
+            font-weight: bold;
+            color: #1976d2;
+        }
+
+        .signature-overlay-email {
+            font-size: 7pt;
+            color: #4a5568;
+        }
+    </style>
+</head>
+
+<body>
+    <div th:fragment="stamp(elementId, userName, userEmail, logoSrc, extraClasses, stampWidth, stampHeight)"
+        th:id="${elementId} ?: 'signatureOverlay'"
+        th:class="${'signature-overlay signature-overlay--rendered' + (extraClasses != null ? ' ' + extraClasses : '')}"
+        th:attr="data-stamp-width=${stampWidth} ?: 250, data-stamp-height=${stampHeight} ?: 80">
+        <div class="signature-overlay-logo">
+            <img th:src="${logoSrc}" alt="Logo" />
+        </div>
+        <div class="signature-overlay-text">
+            <div class="signature-overlay-label">Assinado digitalmente por:</div>
+            <div class="signature-overlay-name" th:text="${userName} ?: 'Nome do usuário'">Nome do usuário</div>
+            <div class="signature-overlay-email" th:text="${userEmail} ?: 'email@dominio.com'">email@dominio.com</div>
+        </div>
+    </div>
+</body>
+
+</html>

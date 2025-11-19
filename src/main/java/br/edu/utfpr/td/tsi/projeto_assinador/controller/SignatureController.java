@@ -2,18 +2,24 @@ package br.edu.utfpr.td.tsi.projeto_assinador.controller;
 
 import br.edu.utfpr.td.tsi.projeto_assinador.service.SignatureService;
 import jakarta.servlet.http.HttpSession;
-
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.util.Objects;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.io.*;
 
 @Controller
 public class SignatureController {
@@ -22,22 +28,92 @@ public class SignatureController {
     private SignatureService signatureService;
 
     private final File outputFile = new File("pdf-assinado.pdf");
+    private static final String PENDING_PDF_KEY = "pendingPdf";
+    private static final String PENDING_NAME_KEY = "pendingPdfName";
 
     @GetMapping("/")
     public String index() {
         return "index";
     }
 
-    @PostMapping("/assinar")
-    public String signPdf(@RequestParam("arquivo") MultipartFile file, HttpSession session, Model model) {
+    @PostMapping("/preview")
+    public String previewPdf(@RequestParam("arquivo") MultipartFile file, HttpSession session, Model model) {
+        if (file.isEmpty()) {
+            model.addAttribute("error", "Selecione um arquivo PDF para continuar.");
+            return "index";
+        }
+
         try {
-            String userName = session.getAttribute("userName").toString();
-            String userEmail = session.getAttribute("userEmail").toString();
-            signatureService.signPDF(file.getInputStream(), new FileOutputStream(outputFile), userName, userEmail);
+            session.setAttribute(PENDING_PDF_KEY, file.getBytes());
+            session.setAttribute(PENDING_NAME_KEY, file.getOriginalFilename());
+            model.addAttribute("fileName", file.getOriginalFilename());
+            model.addAttribute("userName", session.getAttribute("userName"));
+            model.addAttribute("userEmail", session.getAttribute("userEmail"));
+            return "signature-preview";
+        } catch (IOException e) {
+            model.addAttribute("error", "Não foi possível preparar o PDF: " + e.getMessage());
+            return "index";
+        }
+    }
+
+    @GetMapping("/preview/pdf")
+    public ResponseEntity<ByteArrayResource> previewPdfContent(HttpSession session) {
+        byte[] pdfBytes = (byte[]) session.getAttribute(PENDING_PDF_KEY);
+        if (pdfBytes == null || pdfBytes.length == 0) {
+            return ResponseEntity.notFound().build();
+        }
+
+        ByteArrayResource resource = new ByteArrayResource(pdfBytes);
+        return ResponseEntity.ok()
+                .contentLength(pdfBytes.length)
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(resource);
+    }
+
+    @PostMapping("/assinar")
+    public String signPdf(@RequestParam("stampX") double stampX,
+                          @RequestParam("stampYFromBottom") double stampYFromBottom,
+                          @RequestParam("pageNumber") int pageNumber,
+                          HttpSession session,
+                          Model model) {
+
+        byte[] pendingPdf = (byte[]) session.getAttribute(PENDING_PDF_KEY);
+        if (pendingPdf == null || pendingPdf.length == 0) {
+            model.addAttribute("error", "Nenhum PDF aguardando assinatura. Por favor, envie o arquivo novamente.");
+            return "index";
+        }
+
+        try (FileOutputStream output = new FileOutputStream(outputFile)) {
+
+            String userName = requireSessionAttribute(session, "userName");
+            String userEmail = requireSessionAttribute(session, "userEmail");
+
+            int normalizedPage = Math.max(pageNumber, 1);
+            SignatureService.SignaturePlacement placement = new SignatureService.SignaturePlacement(
+                    normalizedPage - 1,
+                    stampX,
+                    stampYFromBottom
+            );
+
+            signatureService.signPDF(pendingPdf, output, userName, userEmail, placement);
             model.addAttribute("pdfSigned", true);
+
+            session.removeAttribute(PENDING_PDF_KEY);
+            session.removeAttribute(PENDING_NAME_KEY);
+        } catch (IllegalStateException e) {
+            model.addAttribute("error", e.getMessage());
+            model.addAttribute("fileName", session.getAttribute(PENDING_NAME_KEY));
+            model.addAttribute("userName", session.getAttribute("userName"));
+            model.addAttribute("userEmail", session.getAttribute("userEmail"));
+            return "signature-preview";
         } catch (Exception e) {
             model.addAttribute("error", "Erro ao assinar o PDF: " + e.getMessage());
+            model.addAttribute("fileName", session.getAttribute(PENDING_NAME_KEY));
+            model.addAttribute("userName", session.getAttribute("userName"));
+            model.addAttribute("userEmail", session.getAttribute("userEmail"));
+            return "signature-preview";
         }
+
         return "index";
     }
 
@@ -48,5 +124,13 @@ public class SignatureController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"pdf-assinado.pdf\"")
                 .contentType(MediaType.APPLICATION_PDF)
                 .body(resource);
+    }
+
+    private String requireSessionAttribute(HttpSession session, String attributeName) {
+        Object value = session.getAttribute(attributeName);
+        if (Objects.isNull(value)) {
+            throw new IllegalStateException("Sessão inválida. Faça login novamente.");
+        }
+        return value.toString();
     }
 }
