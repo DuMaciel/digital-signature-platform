@@ -45,7 +45,8 @@ public class SignatureService {
     @Value("${app.base-url:}")
     private String appBaseURL;
 
-    private record StampRenderResult(PDImageXObject image, float width, float height) {}
+    private record StampRenderResult(PDImageXObject image, float width, float height) {
+    }
 
     private static class DerivedCredential {
         final X509Certificate certificate;
@@ -145,8 +146,7 @@ public class SignatureService {
                 notBefore,
                 notAfter,
                 subject,
-                derivedKeyPair.getPublic()
-        );
+                derivedKeyPair.getPublic());
 
         PrivateKey caPrivateKey = (PrivateKey) keyStore.getKey(alias, certificatePassword.toCharArray());
         ContentSigner signer = new JcaContentSignerBuilder("SHA256withRSA").build(caPrivateKey);
@@ -159,7 +159,7 @@ public class SignatureService {
     }
 
     public void signPDF(byte[] originalPdfBytes, OutputStream output, String userName, String userEmail,
-                        SignaturePlacement placement) throws Exception {
+            SignaturePlacement placement) throws Exception {
         SignaturePlacement effectivePlacement = placement != null ? placement : SignaturePlacement.defaultPlacement();
         byte[] stampedPdfBytes;
         try (PDDocument workingDocument = PDDocument.load(originalPdfBytes)) {
@@ -170,43 +170,60 @@ public class SignatureService {
             }
         }
 
-        dumpDocumentSnapshot(stampedPdfBytes, "target/stamp-before-sign.pdf");
+        // Salvar o PDF com assinatura visual temporariamente
+        Path tempStampedPdf = Files.createTempFile("stamped-pdf-", ".pdf");
+        try {
+            Files.write(tempStampedPdf, stampedPdfBytes);
+            System.out.println("[SignatureService] PDF com assinatura visual salvo temporariamente em: "
+                    + tempStampedPdf.toAbsolutePath());
 
-        DerivedCredential credential = generateDerivedCertificate(certificateCommonName);
+            dumpDocumentSnapshot(stampedPdfBytes, "target/stamp-before-sign.pdf");
 
-        KeyStore ks = KeyStore.getInstance("PKCS12");
-        try (InputStream certStream = new FileInputStream(certificatePath)) {
-            ks.load(certStream, certificatePassword.toCharArray());
-        }
-        String alias = ks.aliases().nextElement();
-        Certificate[] caChain = ks.getCertificateChain(alias);
+            DerivedCredential credential = generateDerivedCertificate(certificateCommonName);
 
-        Certificate[] newChain = new Certificate[caChain.length + 1];
-        newChain[0] = credential.certificate;
-        System.arraycopy(caChain, 0, newChain, 1, caChain.length);
+            KeyStore ks = KeyStore.getInstance("PKCS12");
+            try (InputStream certStream = new FileInputStream(certificatePath)) {
+                ks.load(certStream, certificatePassword.toCharArray());
+            }
+            String alias = ks.aliases().nextElement();
+            Certificate[] caChain = ks.getCertificateChain(alias);
 
-        ByteArrayOutputStream signedOutputBuffer = new ByteArrayOutputStream();
-        signedOutputBuffer.write(stampedPdfBytes);
+            Certificate[] newChain = new Certificate[caChain.length + 1];
+            newChain[0] = credential.certificate;
+            System.arraycopy(caChain, 0, newChain, 1, caChain.length);
 
-        try (PDDocument document = PDDocument.load(stampedPdfBytes)) {
-            PDSignature signature = new PDSignature();
-            signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
-            signature.setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED);
-            signature.setName(userName);
-            signature.setContactInfo(userEmail);
-            signature.setLocation(certificateLocation);
-            signature.setSignDate(Calendar.getInstance());
+            ByteArrayOutputStream signedOutputBuffer = new ByteArrayOutputStream();
 
-            SignatureServiceImpl signatureImpl = new SignatureServiceImpl(credential.privateKey, newChain);
-            try (SignatureOptions signatureOptions = new SignatureOptions()) {
-                document.addSignature(signature, signatureImpl, signatureOptions);
+            // Carregar o PDF temporário para assinatura digital
+            try (PDDocument document = PDDocument.load(tempStampedPdf.toFile())) {
+                PDSignature signature = new PDSignature();
+                signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
+                signature.setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED);
+                signature.setName(userName);
+                signature.setContactInfo(userEmail);
+                signature.setLocation(certificateLocation);
+                signature.setSignDate(Calendar.getInstance());
+
+                SignatureServiceImpl signatureImpl = new SignatureServiceImpl(credential.privateKey, newChain);
+                try (SignatureOptions signatureOptions = new SignatureOptions()) {
+                    document.addSignature(signature, signatureImpl, signatureOptions);
+                }
+
+                document.saveIncremental(signedOutputBuffer);
             }
 
-            document.saveIncremental(signedOutputBuffer);
+            output.write(signedOutputBuffer.toByteArray());
+            output.flush();
+        } finally {
+            // Remover o arquivo temporário
+            try {
+                Files.deleteIfExists(tempStampedPdf);
+                System.out
+                        .println("[SignatureService] Arquivo temporário removido: " + tempStampedPdf.toAbsolutePath());
+            } catch (IOException e) {
+                System.err.println("Erro ao remover arquivo temporário: " + e.getMessage());
+            }
         }
-
-        output.write(signedOutputBuffer.toByteArray());
-        output.flush();
     }
 
     private void dumpDocumentSnapshot(byte[] documentBytes, String targetPath) {
@@ -224,7 +241,7 @@ public class SignatureService {
     }
 
     private void addVisualSignature(PDDocument document, String signerName, String signerEmail,
-                                    SignaturePlacement placement) throws IOException {
+            SignaturePlacement placement) throws IOException {
         int numberOfPages = document.getNumberOfPages();
         if (numberOfPages == 0) {
             throw new IOException("Documento PDF sem páginas.");
@@ -255,7 +272,8 @@ public class SignatureService {
         try (PDPageContentStream contentStream = new PDPageContentStream(document, targetPage,
                 PDPageContentStream.AppendMode.APPEND, true, true)) {
 
-            System.out.printf("[SignatureService] Desenhando estampa na página %d em (%.2f, %.2f) dimensões %.2f x %.2f%n",
+            System.out.printf(
+                    "[SignatureService] Desenhando estampa na página %d em (%.2f, %.2f) dimensões %.2f x %.2f%n",
                     pageIndex + 1, rectX, rectY, rectWidth, rectHeight);
             contentStream.drawImage(stampRenderResult.image(), rectX, rectY, rectWidth, rectHeight);
 
@@ -284,7 +302,7 @@ public class SignatureService {
 
             PDImageXObject imageObject = LosslessFactory.createFromImage(targetDocument, bufferedImage);
 
-                return new StampRenderResult(imageObject,
+            return new StampRenderResult(imageObject,
                     SignaturePlacement.DEFAULT_WIDTH,
                     SignaturePlacement.DEFAULT_HEIGHT);
         }
@@ -298,7 +316,8 @@ public class SignatureService {
             }
             Files.write(targetDir.resolve("signature-stamp-debug.pdf"), stampPdfBytes);
             ImageIO.write(image, "png", targetDir.resolve("signature-stamp-debug.png").toFile());
-            System.out.printf("[SignatureService] Estampa renderizada: %d x %d px%n", image.getWidth(), image.getHeight());
+            System.out.printf("[SignatureService] Estampa renderizada: %d x %d px%n", image.getWidth(),
+                    image.getHeight());
         } catch (IOException e) {
             System.err.println("Não foi possível gravar artefatos de depuração da estampa: " + e.getMessage());
         }
@@ -328,7 +347,7 @@ public class SignatureService {
         }
 
         try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                    PdfRendererBuilder builder = new PdfRendererBuilder();
+            PdfRendererBuilder builder = new PdfRendererBuilder();
             builder.useFastMode();
             builder.withHtmlContent(html, baseUri);
             builder.toStream(output);
