@@ -8,7 +8,7 @@
 <body>
 	<div class="form-container">
 		<!-- Show form if token is valid -->
-		<div th:if="${token != null and error == null}">
+		<div th:if="${token != null}">
 			<h1>Defina Sua Senha</h1>
 			<div class="info-box">
 				<p>Olá <strong th:text="${userName}">Usuário</strong>!</p>
@@ -53,7 +53,7 @@
 		</div>
 		
 		<!-- Show error if token is invalid -->
-		<div th:if="${success == false or (token == null and error != null)}">
+		<div>
 			<h1>✗ Erro na Verificação</h1>
 			<div class="alert alert-error">
 				<p th:text="${error}">Erro ao verificar email</p>

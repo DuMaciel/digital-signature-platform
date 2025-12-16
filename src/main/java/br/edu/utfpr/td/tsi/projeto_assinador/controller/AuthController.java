@@ -131,7 +131,6 @@ public class AuthController {
 			HttpSession session,
 			Model model,
 			RedirectAttributes redirectAttributes) {
-
 		if (bindingResult.hasErrors()) {
 			if (populateVerifyEmailModel(token, model)) {
 				model.addAttribute("error", "Por favor, corrija os erros no formulário");
@@ -141,7 +140,6 @@ public class AuthController {
 
 		if (!passwordSetupDTO.getPassword().equals(passwordSetupDTO.getConfirmPassword())) {
 			if (populateVerifyEmailModel(token, model)) {
-				model.addAttribute("passwordSetupDTO", new PasswordSetupDTO());
 				model.addAttribute("error", "As senhas não coincidem");
 			}
 			return VERIFY_EMAIL_VIEW;
@@ -315,8 +313,10 @@ public class AuthController {
 			if (!model.containsAttribute("passwordSetupDTO")) {
 				model.addAttribute("passwordSetupDTO", new PasswordSetupDTO());
 			}
+			System.out.println("model populated for verify email with user: " + model);
 			return true;
 		} catch (Exception e) {
+			System.out.println("Error populating verify email model: " + e.getMessage());
 			model.addAttribute("success", false);
 			model.addAttribute("error", e.getMessage());
 			return false;
