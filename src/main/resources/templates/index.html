@@ -29,13 +29,13 @@
             <p th:text="${info}"></p>
         </div>
         
-        <form method="POST" enctype="multipart/form-data" action="/assinar">
+        <form method="POST" enctype="multipart/form-data" th:action="@{/preview}">
             <div class="form-field">
                 <label for="arquivo">Selecione um arquivo PDF:</label>
                 <input type="file" id="arquivo" name="arquivo" accept="application/pdf" required />
             </div>
             <div>
-                <button type="submit">Assinar PDF</button>
+                <button type="submit">Abrir visualizador</button>
             </div>
         </form>
 

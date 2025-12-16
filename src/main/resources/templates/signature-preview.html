@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Posicionar Estampa</title>
+    <link th:href="@{/css/style.css}" rel="stylesheet">
+    <th:block th:replace="~{pdf/signature-stamp :: stampStyles}"></th:block>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" referrerpolicy="no-referrer"></script>
+    <script>
+        (function() {
+            const pdfLib = window['pdfjs-dist/build/pdf'] || window.pdfjsLib;
+            if (pdfLib && pdfLib.GlobalWorkerOptions) {
+                pdfLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+            }
+        })();
+    </script>
+</head>
+<body>
+    <div class="header">
+        <h1>Posicione a estampa de assinatura</h1>
+        <a th:href="@{/}" class="home-btn">Voltar</a>
+    </div>
+
+    <div class="container preview-container">
+        <div class="preview-info">
+            <p th:text="${fileName} != null ? 'Arquivo: ' + fileName : 'Arquivo carregado'"></p>
+            <p>Mova o retângulo para o local desejado e clique em "Assinar PDF".</p>
+        </div>
+
+        <div id="pdfContainer" class="pdf-preview-wrapper">
+            <canvas id="pdfCanvas"></canvas>
+            <div th:replace="~{pdf/signature-stamp :: stamp('signatureOverlay', ${userName}, ${userEmail}, '/images/utfpr_logo.png', 'signature-overlay--interactive', 250, 80, ${validatorURL})}"></div>
+        </div>
+
+        <div class="page-controls" id="pageControls" hidden>
+            <button type="button" class="page-nav" id="firstPageBtn" title="Primeira página" aria-label="Ir para a primeira página">&lt;&lt;</button>
+            <div class="page-number-group" id="pageNumberGroup"></div>
+            <span class="page-total" id="pageTotalLabel"></span>
+            <button type="button" class="page-nav" id="lastPageBtn" title="Última página" aria-label="Ir para a última página">&gt;&gt;</button>
+        </div>
+
+        <form method="POST" th:action="@{/assinar}" id="signForm" class="preview-actions">
+            <input type="hidden" name="stampX" id="stampX">
+            <input type="hidden" name="stampYFromBottom" id="stampYFromBottom">
+            <input type="hidden" name="pageNumber" id="pageNumber" value="1">
+            <div class="preview-buttons">
+                <button type="submit" class="btn btn-success btn-auto">Assinar PDF</button>
+                <a th:href="@{/}" class="btn btn-secondary btn-auto">Cancelar</a>
+            </div>
+        </form>
+
+        <div th:if="${error}" class="alert alert-error">
+            <p th:text="${error}"></p>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const pdfContainer = document.getElementById('pdfContainer');
+            const pdfCanvas = document.getElementById('pdfCanvas');
+            const pdfContext = pdfCanvas.getContext('2d');
+            const overlay = document.getElementById('signatureOverlay');
+            const form = document.getElementById('signForm');
+            const pdfLib = window['pdfjs-dist/build/pdf'] || window.pdfjsLib;
+            const pageControls = document.getElementById('pageControls');
+            const firstPageBtn = document.getElementById('firstPageBtn');
+            const lastPageBtn = document.getElementById('lastPageBtn');
+            const pageNumberGroup = document.getElementById('pageNumberGroup');
+            const pageTotalLabel = document.getElementById('pageTotalLabel');
+
+            if (!pdfLib || !pdfLib.getDocument) {
+                const errorBox = document.createElement('div');
+                errorBox.className = 'alert alert-error';
+                errorBox.innerHTML = '<p>Não foi possível carregar o visualizador de PDF.</p>';
+                form.insertAdjacentElement('beforebegin', errorBox);
+                return;
+            }
+
+            const hiddenX = document.getElementById('stampX');
+            const hiddenYFromBottom = document.getElementById('stampYFromBottom');
+            const hiddenPage = document.getElementById('pageNumber');
+            const stampWidth = parseFloat(overlay.dataset.stampWidth || '250');
+            const stampHeight = parseFloat(overlay.dataset.stampHeight || '80');
+
+            const DEFAULT_SCALE = 1.5;
+
+            let pdfDocument = null;
+            let currentPage = 1;
+            let pageViewport = null;
+            let isDragging = false;
+            let dragOffsetX = 0;
+            let dragOffsetY = 0;
+            let resizeTimeout = null;
+            const placements = new Map();
+            const pageCache = new Map();
+
+            function clamp(value, min, max) {
+                return Math.min(Math.max(value, min), max);
+            }
+
+            function getAvailableWidth() {
+                const parent = pdfContainer.parentElement;
+                const parentWidth = parent ? parent.clientWidth : 0;
+                const fallbackWidth = window.innerWidth || 800;
+                return Math.max(parentWidth > 0 ? parentWidth : fallbackWidth, 1);
+            }
+
+            function getScaleForWidth(unscaledWidth) {
+                const availableWidth = getAvailableWidth();
+                const fitScale = availableWidth / unscaledWidth;
+                const normalized = Number.isFinite(fitScale) && fitScale > 0 ? fitScale : DEFAULT_SCALE;
+                return Math.min(DEFAULT_SCALE, normalized);
+            }
+
+            function applyOverlayDimensions(scale) {
+                const width = stampWidth * scale;
+                const height = stampHeight * scale;
+                overlay.style.width = width + 'px';
+                overlay.style.height = height + 'px';
+            }
+
+            function centerOverlay() {
+                const canvasWidth = pdfCanvas.clientWidth;
+                const canvasHeight = pdfCanvas.clientHeight;
+                const overlayWidth = overlay.offsetWidth;
+                const overlayHeight = overlay.offsetHeight;
+
+                const defaultLeft = Math.max(0, (canvasWidth - overlayWidth) / 2);
+                const defaultTop = Math.max(0, canvasHeight - overlayHeight - 40);
+
+                overlay.style.left = defaultLeft + 'px';
+                overlay.style.top = defaultTop + 'px';
+            }
+
+            function getCurrentPlacement() {
+                if (!pageViewport) {
+                    return null;
+                }
+                const scale = pageViewport.scale;
+                const pdfPageHeight = pageViewport.height / scale;
+                const pdfX = overlay.offsetLeft / scale;
+                const overlayHeightPdf = overlay.offsetHeight / scale;
+                const overlayTopPdf = overlay.offsetTop / scale;
+                const pdfYFromBottom = pdfPageHeight - (overlayTopPdf + overlayHeightPdf);
+                return {
+                    x: pdfX,
+                    yFromBottom: pdfYFromBottom
+                };
+            }
+
+            function saveCurrentPlacement() {
+                const placement = getCurrentPlacement();
+                if (placement) {
+                    placements.set(currentPage, placement);
+                }
+            }
+
+            function applyPlacement(placement) {
+                if (!placement || !pageViewport) {
+                    centerOverlay();
+                    return;
+                }
+
+                const scale = pageViewport.scale;
+                const pdfPageHeight = pageViewport.height / scale;
+                const overlayHeightPdf = stampHeight;
+                const leftPx = placement.x * scale;
+                const topPx = (pdfPageHeight - placement.yFromBottom - overlayHeightPdf) * scale;
+
+                const maxLeft = Math.max(0, pdfContainer.clientWidth - overlay.offsetWidth);
+                const maxTop = Math.max(0, pdfContainer.clientHeight - overlay.offsetHeight);
+
+                overlay.style.left = clamp(leftPx, 0, maxLeft) + 'px';
+                overlay.style.top = clamp(topPx, 0, maxTop) + 'px';
+            }
+
+            function showError(message) {
+                const errorBox = document.createElement('div');
+                errorBox.className = 'alert alert-error';
+                errorBox.innerHTML = '<p>' + message + '</p>';
+                form.insertAdjacentElement('beforebegin', errorBox);
+            }
+
+            function updateNavigationControls() {
+                if (!pdfDocument || pdfDocument.numPages <= 1) {
+                    pageControls.hidden = true;
+                    return;
+                }
+
+                pageControls.hidden = false;
+                const totalPages = pdfDocument.numPages;
+                const atFirstPage = currentPage <= 1;
+                const atLastPage = currentPage >= totalPages;
+
+                firstPageBtn.disabled = atFirstPage;
+                lastPageBtn.disabled = atLastPage;
+
+                if (pageTotalLabel) {
+                    pageTotalLabel.textContent = totalPages + (totalPages === 1 ? ' página' : ' páginas');
+                }
+
+                renderPageButtons(totalPages);
+            }
+
+            function renderPageButtons(totalPages) {
+                const MAX_BUTTONS = 5;
+                while (pageNumberGroup.firstChild) {
+                    pageNumberGroup.removeChild(pageNumberGroup.firstChild);
+                }
+
+                let startPage = Math.max(1, currentPage - Math.floor(MAX_BUTTONS / 2));
+                let endPage = startPage + MAX_BUTTONS - 1;
+
+                if (endPage > totalPages) {
+                    endPage = totalPages;
+                    startPage = Math.max(1, endPage - MAX_BUTTONS + 1);
+                }
+
+                for (let page = startPage; page <= endPage; page += 1) {
+                    const isActive = page === currentPage;
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.textContent = page.toString();
+                    button.className = 'page-button' + (isActive ? ' active' : '');
+                    button.setAttribute('aria-label', 'Página ' + page + (isActive ? ' (atual)' : ''));
+                    if (!isActive) {
+                        button.addEventListener('click', function() {
+                            saveCurrentPlacement();
+                            renderPage(page);
+                        });
+                    } else {
+                        button.disabled = true;
+                        button.setAttribute('aria-current', 'page');
+                    }
+                    pageNumberGroup.appendChild(button);
+                }
+            }
+
+            function presentCachedPage(pageNumber, cacheEntry) {
+                pdfCanvas.width = cacheEntry.width;
+                pdfCanvas.height = cacheEntry.height;
+                pdfCanvas.style.width = cacheEntry.width + 'px';
+                pdfCanvas.style.height = cacheEntry.height + 'px';
+
+                pdfContext.clearRect(0, 0, cacheEntry.width, cacheEntry.height);
+                pdfContext.drawImage(cacheEntry.canvas, 0, 0);
+
+                pdfContainer.style.width = cacheEntry.width + 'px';
+                pdfContainer.style.height = cacheEntry.height + 'px';
+
+                pageViewport = {
+                    scale: cacheEntry.scale,
+                    width: cacheEntry.width,
+                    height: cacheEntry.height
+                };
+
+                applyOverlayDimensions(cacheEntry.scale);
+
+                const placement = placements.get(pageNumber);
+                if (placement) {
+                    applyPlacement(placement);
+                } else {
+                    centerOverlay();
+                }
+
+                hiddenPage.value = pageNumber;
+            }
+
+            function ensurePageCached(pageNumber) {
+                if (!pdfDocument || pageNumber < 1 || pageNumber > pdfDocument.numPages) {
+                    return Promise.resolve(null);
+                }
+
+                const cachedEntry = pageCache.get(pageNumber);
+
+                return pdfDocument.getPage(pageNumber).then(function(page) {
+                    const unscaledViewport = page.getViewport({ scale: 1 });
+                    const scale = getScaleForWidth(unscaledViewport.width);
+
+                    if (cachedEntry && Math.abs(cachedEntry.scale - scale) < 0.001) {
+                        return cachedEntry;
+                    }
+
+                    const viewport = page.getViewport({ scale: scale });
+                    const offscreenCanvas = document.createElement('canvas');
+                    offscreenCanvas.width = viewport.width;
+                    offscreenCanvas.height = viewport.height;
+                    const offscreenContext = offscreenCanvas.getContext('2d');
+
+                    return page.render({
+                        canvasContext: offscreenContext,
+                        viewport: viewport
+                    }).promise.then(function() {
+                        const entry = {
+                            canvas: offscreenCanvas,
+                            scale: scale,
+                            width: viewport.width,
+                            height: viewport.height
+                        };
+                        pageCache.set(pageNumber, entry);
+                        return entry;
+                    });
+                });
+            }
+
+            function prefetchNeighborPages() {
+                if (!pdfDocument) {
+                    return;
+                }
+
+                const offsets = [-2, -1, 1, 2];
+                offsets.forEach(function(offset) {
+                    const targetPage = currentPage + offset;
+                    if (targetPage >= 1 && targetPage <= pdfDocument.numPages && !pageCache.has(targetPage)) {
+                        ensurePageCached(targetPage).catch(function() {
+                            /* Ignora erros silenciosos no prefetch */
+                        });
+                    }
+                });
+                trimCache();
+            }
+
+            function trimCache() {
+                if (!pdfDocument) {
+                    return;
+                }
+
+                const minPage = Math.max(1, currentPage - 2);
+                const maxPage = Math.min(pdfDocument.numPages, currentPage + 2);
+                Array.from(pageCache.keys()).forEach(function(page) {
+                    if (page < minPage || page > maxPage) {
+                        pageCache.delete(page);
+                    }
+                });
+            }
+
+            function invalidateCache() {
+                pageCache.clear();
+            }
+
+            function renderPage(pageNumber) {
+                if (!pdfDocument) {
+                    return Promise.resolve();
+                }
+
+                return ensurePageCached(pageNumber).then(function(entry) {
+                    if (!entry) {
+                        return;
+                    }
+
+                    currentPage = pageNumber;
+                    presentCachedPage(pageNumber, entry);
+                    updateNavigationControls();
+                    prefetchNeighborPages();
+                }).catch(function(error) {
+                    if (error && error.name === 'RenderingCancelledException') {
+                        return;
+                    }
+                    showError(error && error.message ? error.message : 'Não foi possível abrir o PDF para visualização.');
+                });
+            }
+
+            pdfLib.getDocument('/preview/pdf').promise.then(function(loadedPdf) {
+                pdfDocument = loadedPdf;
+                updateNavigationControls();
+                return renderPage(1);
+            }).catch(function(error) {
+                showError(error && error.message ? error.message : 'Não foi possível abrir o PDF para visualização.');
+            });
+
+            overlay.addEventListener('mousedown', function(event) {
+                event.preventDefault();
+                isDragging = true;
+                overlay.classList.add('dragging');
+                const overlayRect = overlay.getBoundingClientRect();
+                dragOffsetX = event.clientX - overlayRect.left;
+                dragOffsetY = event.clientY - overlayRect.top;
+            });
+
+            document.addEventListener('mousemove', function(event) {
+                if (!isDragging) {
+                    return;
+                }
+
+                const containerRect = pdfContainer.getBoundingClientRect();
+                let newLeft = event.clientX - containerRect.left - dragOffsetX;
+                let newTop = event.clientY - containerRect.top - dragOffsetY;
+
+                newLeft = clamp(newLeft, 0, containerRect.width - overlay.offsetWidth);
+                newTop = clamp(newTop, 0, containerRect.height - overlay.offsetHeight);
+
+                overlay.style.left = newLeft + 'px';
+                overlay.style.top = newTop + 'px';
+            });
+
+            document.addEventListener('mouseup', function() {
+                if (!isDragging) {
+                    return;
+                }
+                isDragging = false;
+                overlay.classList.remove('dragging');
+                saveCurrentPlacement();
+            });
+
+            firstPageBtn.addEventListener('click', function() {
+                if (!pdfDocument || currentPage <= 1) {
+                    return;
+                }
+                saveCurrentPlacement();
+                renderPage(1);
+            });
+
+            lastPageBtn.addEventListener('click', function() {
+                if (!pdfDocument || currentPage >= pdfDocument.numPages) {
+                    return;
+                }
+                saveCurrentPlacement();
+                renderPage(pdfDocument.numPages);
+            });
+
+            window.addEventListener('resize', function() {
+                if (!pdfDocument) {
+                    return;
+                }
+                if (resizeTimeout) {
+                    clearTimeout(resizeTimeout);
+                }
+                resizeTimeout = setTimeout(function() {
+                    saveCurrentPlacement();
+                    invalidateCache();
+                    renderPage(currentPage);
+                }, 150);
+            });
+
+            form.addEventListener('submit', function(event) {
+                if (!pageViewport) {
+                    event.preventDefault();
+                    return;
+                }
+
+                const placement = getCurrentPlacement();
+                if (!placement) {
+                    event.preventDefault();
+                    return;
+                }
+
+                placements.set(currentPage, placement);
+                hiddenX.value = placement.x.toFixed(2);
+                hiddenYFromBottom.value = placement.yFromBottom.toFixed(2);
+                hiddenPage.value = currentPage;
+            });
+        })();
+    </script>
+</body>
+</html>

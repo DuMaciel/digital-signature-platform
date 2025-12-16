@@ -1,12 +1,15 @@
 package br.edu.utfpr.td.tsi.projeto_assinador.service;
 
+import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
-import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions;
+import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.rendering.ImageType;
+import org.apache.pdfbox.rendering.PDFRenderer;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.X509v3CertificateBuilder;
@@ -15,20 +18,34 @@ import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.operator.ContentSigner;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.thymeleaf.context.Context;
+import org.thymeleaf.spring6.SpringTemplateEngine;
 
 import br.edu.utfpr.td.tsi.projeto_assinador.service.impl.SignatureServiceImpl;
+import javax.imageio.ImageIO;
 import java.io.*;
 import java.math.BigInteger;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.security.*;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
+import java.util.Base64;
 import java.util.Calendar;
 import java.util.Date;
 
 @Service
 public class SignatureService {
+
+    @Value("${app.base-url:}")
+    private String appBaseURL;
+
+    private record StampRenderResult(PDImageXObject image, float width, float height) {}
 
     private static class DerivedCredential {
         final X509Certificate certificate;
@@ -42,6 +59,46 @@ public class SignatureService {
 
     static {
         Security.addProvider(new BouncyCastleProvider());
+    }
+
+    public static final class SignaturePlacement {
+        public static final float DEFAULT_WIDTH = 250f;
+        public static final float DEFAULT_HEIGHT = 80f;
+
+        private final int pageIndex;
+        private final double x;
+        private final double yFromBottom;
+
+        public SignaturePlacement(int pageIndex, double x, double yFromBottom) {
+            this.pageIndex = pageIndex;
+            this.x = x;
+            this.yFromBottom = yFromBottom;
+        }
+
+        static SignaturePlacement defaultPlacement() {
+            return new SignaturePlacement(-1, 40, 40);
+        }
+
+        int getPageIndex() {
+            return pageIndex;
+        }
+
+        double getX() {
+            return x;
+        }
+
+        double getYFromBottom() {
+            return yFromBottom;
+        }
+    }
+
+    private final SpringTemplateEngine templateEngine;
+    private final ResourceLoader resourceLoader;
+    private String cachedLogoDataUri;
+
+    public SignatureService(SpringTemplateEngine templateEngine, ResourceLoader resourceLoader) {
+        this.templateEngine = templateEngine;
+        this.resourceLoader = resourceLoader;
     }
 
     @Value("${certificate.path}")
@@ -101,7 +158,20 @@ public class SignatureService {
         return new DerivedCredential(derivedCert, derivedKeyPair.getPrivate());
     }
 
-    public void signPDF(InputStream input, OutputStream output, String userName, String userEmail) throws Exception {
+    public void signPDF(byte[] originalPdfBytes, OutputStream output, String userName, String userEmail,
+                        SignaturePlacement placement) throws Exception {
+        SignaturePlacement effectivePlacement = placement != null ? placement : SignaturePlacement.defaultPlacement();
+        byte[] stampedPdfBytes;
+        try (PDDocument workingDocument = PDDocument.load(originalPdfBytes)) {
+            addVisualSignature(workingDocument, userName, userEmail, effectivePlacement);
+            try (ByteArrayOutputStream stampedOut = new ByteArrayOutputStream()) {
+                workingDocument.save(stampedOut);
+                stampedPdfBytes = stampedOut.toByteArray();
+            }
+        }
+
+        dumpDocumentSnapshot(stampedPdfBytes, "target/stamp-before-sign.pdf");
+
         DerivedCredential credential = generateDerivedCertificate(certificateCommonName);
 
         KeyStore ks = KeyStore.getInstance("PKCS12");
@@ -115,94 +185,192 @@ public class SignatureService {
         newChain[0] = credential.certificate;
         System.arraycopy(caChain, 0, newChain, 1, caChain.length);
 
-        File tempFile = File.createTempFile("pdf_com_estampa_", ".pdf");
-        try (PDDocument tempDoc = PDDocument.load(input)) {
-            addVisualSignature(tempDoc, userName, userEmail);
-            tempDoc.save(tempFile);
-        }
+        ByteArrayOutputStream signedOutputBuffer = new ByteArrayOutputStream();
+        signedOutputBuffer.write(stampedPdfBytes);
 
-        PDDocument document = PDDocument.load(tempFile);
+        try (PDDocument document = PDDocument.load(stampedPdfBytes)) {
+            PDSignature signature = new PDSignature();
+            signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
+            signature.setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED);
+            signature.setName(userName);
+            signature.setContactInfo(userEmail);
+            signature.setLocation(certificateLocation);
+            signature.setSignDate(Calendar.getInstance());
 
-        try {
-            addVisualSignature(document, userName, userEmail);
-        } catch (IOException e) {
-            System.err.println("Erro ao adicionar estampa visual: " + e.getMessage());
-        }
-
-        PDSignature signature = new PDSignature();
-        signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
-        signature.setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED);
-        signature.setName(userName);
-        signature.setContactInfo(userEmail);
-        signature.setLocation(certificateLocation);
-        signature.setSignDate(Calendar.getInstance());
-
-        SignatureServiceImpl signatureImpl = new SignatureServiceImpl(credential.privateKey, newChain);
-        document.addSignature(signature, signatureImpl, new SignatureOptions());
-
-        document.saveIncremental(output);
-        document.close();
-    }
-
-    private void addVisualSignature(PDDocument document, String signerName, String signerEmail) throws IOException {
-        PDPage lastPage = document.getPage(document.getNumberOfPages() - 1);
-
-        try (PDPageContentStream contentStream = new PDPageContentStream(document, lastPage,
-                PDPageContentStream.AppendMode.APPEND, true, true)) {
-
-            float rectWidth = 250;
-            float rectHeight = 80;
-            float rectX = 40;
-            float rectY = 40;
-
-            contentStream.setLineWidth(0.5f);
-            contentStream.addRect(rectX, rectY, rectWidth, rectHeight);
-            contentStream.stroke();
-
-            try (InputStream logoStream = getClass().getClassLoader().getResourceAsStream("images/utfpr_logo.png")) {
-                if (logoStream == null) {
-                    throw new FileNotFoundException("Logo não encontrado em 'resources/images/utfpr_logo.png'");
-                }
-                PDImageXObject logoImage = PDImageXObject.createFromByteArray(document, logoStream.readAllBytes(),
-                        "utfpr_logo");
-
-                float logoX = rectX + 10;
-                float logoY = rectY + 15;
-                float logoWidth = 50;
-                float logoHeight = 50;
-
-                contentStream.drawImage(logoImage, logoX, logoY, logoWidth, logoHeight);
-
-            } catch (Exception e) {
-                System.err.println("Erro ao carregar logo: " + e.getMessage());
+            SignatureServiceImpl signatureImpl = new SignatureServiceImpl(credential.privateKey, newChain);
+            try (SignatureOptions signatureOptions = new SignatureOptions()) {
+                document.addSignature(signature, signatureImpl, signatureOptions);
             }
 
-            PDType1Font fontRegular = PDType1Font.HELVETICA;
-            PDType1Font fontBold = PDType1Font.HELVETICA_BOLD;
+            document.saveIncremental(signedOutputBuffer);
+        }
 
-            contentStream.beginText();
+        output.write(signedOutputBuffer.toByteArray());
+        output.flush();
+    }
 
-            float textX = rectX + 75;
-            float textY = rectY + 55;
+    private void dumpDocumentSnapshot(byte[] documentBytes, String targetPath) {
+        try {
+            Path targetFile = Paths.get(targetPath);
+            Path parent = targetFile.getParent();
+            if (parent != null && Files.notExists(parent)) {
+                Files.createDirectories(parent);
+            }
+            Files.write(targetFile, documentBytes);
+            System.out.println("[SignatureService] Snapshot salvo em " + targetFile.toAbsolutePath());
+        } catch (IOException e) {
+            System.err.println("Não foi possível salvar snapshot de depuração: " + e.getMessage());
+        }
+    }
 
-            contentStream.setFont(fontRegular, 9);
-            contentStream.newLineAtOffset(textX, textY);
-            contentStream.showText("Assinado digitalmente por:");
+    private void addVisualSignature(PDDocument document, String signerName, String signerEmail,
+                                    SignaturePlacement placement) throws IOException {
+        int numberOfPages = document.getNumberOfPages();
+        if (numberOfPages == 0) {
+            throw new IOException("Documento PDF sem páginas.");
+        }
 
-            contentStream.setFont(fontBold, 10);
-            contentStream.newLineAtOffset(0, -14);
-            contentStream.showText(signerName);
+        int placementPage = placement.getPageIndex();
+        int pageIndex = placementPage >= 0 ? Math.min(placementPage, numberOfPages - 1)
+                : numberOfPages - 1;
+        PDPage targetPage = document.getPage(pageIndex);
 
-            contentStream.setFont(fontRegular, 9);
-            contentStream.newLineAtOffset(0, -14);
-            contentStream.showText(signerEmail);
+        float pageWidth = targetPage.getMediaBox().getWidth();
+        float pageHeight = targetPage.getMediaBox().getHeight();
 
-            contentStream.endText();
+        StampRenderResult stampRenderResult = createStampForm(document, signerName, signerEmail);
+        if (stampRenderResult == null) {
+            System.err.println("Não foi possível renderizar a estampa HTML; assinatura sem elemento visual.");
+            return;
+        }
 
-            System.out.println("Sucesso em adicionar estampa");
+        float rectWidth = Math.min(SignaturePlacement.DEFAULT_WIDTH, pageWidth);
+        float rectHeight = Math.min(SignaturePlacement.DEFAULT_HEIGHT, pageHeight);
+
+        float safeX = Math.max(0, Math.min((float) placement.getX(), pageWidth - rectWidth));
+        float safeYFromBottom = Math.max(0, Math.min((float) placement.getYFromBottom(), pageHeight - rectHeight));
+        float rectX = safeX;
+        float rectY = safeYFromBottom;
+
+        try (PDPageContentStream contentStream = new PDPageContentStream(document, targetPage,
+                PDPageContentStream.AppendMode.APPEND, true, true)) {
+
+            System.out.printf("[SignatureService] Desenhando estampa na página %d em (%.2f, %.2f) dimensões %.2f x %.2f%n",
+                    pageIndex + 1, rectX, rectY, rectWidth, rectHeight);
+            contentStream.drawImage(stampRenderResult.image(), rectX, rectY, rectWidth, rectHeight);
 
         } catch (Exception e) {
-            System.err.println("Erro em adicionar estampa" + e.getMessage());
+            System.err.println("Erro ao adicionar estampa renderizada: " + e.getMessage());
+        }
+    }
+
+    private StampRenderResult createStampForm(PDDocument targetDocument, String signerName, String signerEmail)
+            throws IOException {
+        byte[] stampPdfBytes;
+        try {
+            stampPdfBytes = renderStampPdf(signerName, signerEmail);
+        } catch (IOException e) {
+            System.err.println("Falha ao gerar estampa HTML: " + e.getMessage());
+            return null;
+        }
+
+        try (PDDocument stampDocument = PDDocument.load(stampPdfBytes)) {
+            PDFRenderer renderer = new PDFRenderer(stampDocument);
+            renderer.setSubsamplingAllowed(false);
+            float renderDpi = 180f;
+            var bufferedImage = renderer.renderImageWithDPI(0, renderDpi, ImageType.ARGB);
+
+            dumpStampDebugArtifacts(stampPdfBytes, bufferedImage);
+
+            PDImageXObject imageObject = LosslessFactory.createFromImage(targetDocument, bufferedImage);
+
+                return new StampRenderResult(imageObject,
+                    SignaturePlacement.DEFAULT_WIDTH,
+                    SignaturePlacement.DEFAULT_HEIGHT);
+        }
+    }
+
+    private void dumpStampDebugArtifacts(byte[] stampPdfBytes, java.awt.image.BufferedImage image) {
+        try {
+            Path targetDir = Paths.get("target");
+            if (Files.notExists(targetDir)) {
+                Files.createDirectories(targetDir);
+            }
+            Files.write(targetDir.resolve("signature-stamp-debug.pdf"), stampPdfBytes);
+            ImageIO.write(image, "png", targetDir.resolve("signature-stamp-debug.png").toFile());
+            System.out.printf("[SignatureService] Estampa renderizada: %d x %d px%n", image.getWidth(), image.getHeight());
+        } catch (IOException e) {
+            System.err.println("Não foi possível gravar artefatos de depuração da estampa: " + e.getMessage());
+        }
+    }
+
+    private byte[] renderStampPdf(String signerName, String signerEmail) throws IOException {
+        Context context = new Context();
+        context.setVariable("elementId", null);
+        context.setVariable("userName", signerName);
+        context.setVariable("userEmail", signerEmail);
+        String logoDataUri = loadLogoDataUri();
+        String logoSrc = logoDataUri != null ? logoDataUri : resolveLogoFileUri();
+        context.setVariable("logoSrc", logoSrc);
+        context.setVariable("extraClasses", null);
+        context.setVariable("stampWidth", SignaturePlacement.DEFAULT_WIDTH);
+        context.setVariable("stampHeight", SignaturePlacement.DEFAULT_HEIGHT);
+        context.setVariable("validatorURL", appBaseURL + "/validator");
+
+        String html = templateEngine.process("pdf/signature-stamp", context);
+
+        String baseUri = null;
+        try {
+            Resource staticResource = resourceLoader.getResource("classpath:/static/");
+            baseUri = staticResource.getURL().toExternalForm();
+        } catch (IOException ignored) {
+            // Default to data URI only when base URI cannot be resolved.
+        }
+
+        try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                    PdfRendererBuilder builder = new PdfRendererBuilder();
+            builder.useFastMode();
+            builder.withHtmlContent(html, baseUri);
+            builder.toStream(output);
+            builder.run();
+            return output.toByteArray();
+        } catch (Exception e) {
+            throw new IOException("Erro ao renderizar HTML da estampa", e);
+        }
+    }
+
+    private String loadLogoDataUri() {
+        if (cachedLogoDataUri != null) {
+            return cachedLogoDataUri;
+        }
+
+        try {
+            Resource logoResource = resourceLoader.getResource("classpath:/static/images/utfpr_logo.png");
+            if (!logoResource.exists()) {
+                logoResource = resourceLoader.getResource("classpath:/resources/static/images/utfpr_logo.png");
+            }
+            try (InputStream inputStream = logoResource.getInputStream()) {
+                byte[] logoBytes = inputStream.readAllBytes();
+                cachedLogoDataUri = "data:image/png;base64," + Base64.getEncoder().encodeToString(logoBytes);
+            }
+        } catch (IOException e) {
+            System.err.println("Não foi possível carregar o logo para a estampa: " + e.getMessage());
+            cachedLogoDataUri = null;
+        }
+
+        return cachedLogoDataUri;
+    }
+
+    private String resolveLogoFileUri() {
+        try {
+            Resource logoResource = resourceLoader.getResource("classpath:/static/images/utfpr_logo.png");
+            if (!logoResource.exists()) {
+                logoResource = resourceLoader.getResource("classpath:/resources/static/images/utfpr_logo.png");
+            }
+            return logoResource.getURL().toExternalForm();
+        } catch (IOException e) {
+            System.err.println("Não foi possível localizar o logo como arquivo: " + e.getMessage());
+            return "/images/utfpr_logo.png";
         }
     }
 }
