@@ -170,7 +170,6 @@ public class SignatureService {
             }
         }
 
-        // Salvar o PDF com assinatura visual temporariamente
         Path tempStampedPdf = Files.createTempFile("stamped-pdf-", ".pdf");
         try {
             Files.write(tempStampedPdf, stampedPdfBytes);
@@ -194,7 +193,6 @@ public class SignatureService {
 
             ByteArrayOutputStream signedOutputBuffer = new ByteArrayOutputStream();
 
-            // Carregar o PDF temporário para assinatura digital
             try (PDDocument document = PDDocument.load(tempStampedPdf.toFile())) {
                 PDSignature signature = new PDSignature();
                 signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
@@ -215,7 +213,6 @@ public class SignatureService {
             output.write(signedOutputBuffer.toByteArray());
             output.flush();
         } finally {
-            // Remover o arquivo temporário
             try {
                 Files.deleteIfExists(tempStampedPdf);
                 System.out
