@@ -88,7 +88,7 @@
             
             <div class="twofa-actions">
                 <div th:if="${twoFactorEnabled}">
-                    <form th:action="@{/profile/disable-2fa}" method="post" 
+                    <form th:action="@{/disable-2fa}" method="post" 
                         onsubmit="return confirm('Tem certeza que deseja desabilitar a autenticação de dois fatores?');">
                         <button type="submit" class="button-danger">Desabilitar 2FA</button>
                     </form>

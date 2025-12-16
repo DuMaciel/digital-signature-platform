@@ -9,6 +9,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
@@ -26,6 +27,9 @@ public class SignatureController {
 
     @Autowired
     private SignatureService signatureService;
+
+    @Value("${app.base-url:}")
+    private String appBaseURL;
 
     private final File outputFile = new File("pdf-assinado.pdf");
     private static final String PENDING_PDF_KEY = "pendingPdf";
@@ -49,6 +53,7 @@ public class SignatureController {
             model.addAttribute("fileName", file.getOriginalFilename());
             model.addAttribute("userName", session.getAttribute("userName"));
             model.addAttribute("userEmail", session.getAttribute("userEmail"));
+            model.addAttribute("validatorURL", appBaseURL + "/validator");
             return "signature-preview";
         } catch (IOException e) {
             model.addAttribute("error", "Não foi possível preparar o PDF: " + e.getMessage());

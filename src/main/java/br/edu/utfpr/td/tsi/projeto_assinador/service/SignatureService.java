@@ -42,6 +42,9 @@ import java.util.Date;
 @Service
 public class SignatureService {
 
+    @Value("${app.base-url:}")
+    private String appBaseURL;
+
     private record StampRenderResult(PDImageXObject image, float width, float height) {}
 
     private static class DerivedCredential {
@@ -312,6 +315,7 @@ public class SignatureService {
         context.setVariable("extraClasses", null);
         context.setVariable("stampWidth", SignaturePlacement.DEFAULT_WIDTH);
         context.setVariable("stampHeight", SignaturePlacement.DEFAULT_HEIGHT);
+        context.setVariable("validatorURL", appBaseURL + "/validator");
 
         String html = templateEngine.process("pdf/signature-stamp", context);
 

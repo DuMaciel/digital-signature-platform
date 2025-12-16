@@ -70,7 +70,7 @@
 </head>
 
 <body>
-    <div th:fragment="stamp(elementId, userName, userEmail, logoSrc, extraClasses, stampWidth, stampHeight)"
+    <div th:fragment="stamp(elementId, userName, userEmail, logoSrc, extraClasses, stampWidth, stampHeight, validatorURL)"
         th:id="${elementId} ?: 'signatureOverlay'"
         th:class="${'signature-overlay signature-overlay--rendered' + (extraClasses != null ? ' ' + extraClasses : '')}"
         th:attr="data-stamp-width=${stampWidth} ?: 250, data-stamp-height=${stampHeight} ?: 80">
@@ -81,6 +81,7 @@
             <div class="signature-overlay-label">Assinado digitalmente por:</div>
             <div class="signature-overlay-name" th:text="${userName} ?: 'Nome do usuário'">Nome do usuário</div>
             <div class="signature-overlay-email" th:text="${userEmail} ?: 'email@dominio.com'">email@dominio.com</div>
+            <div class="signature-overlay-label" th:text="${validatorURL} ? 'Validação disponivel em: ' + ${validatorURL} : ''">Validação disponivel em: /validator</div>
         </div>
     </div>
 </body>
