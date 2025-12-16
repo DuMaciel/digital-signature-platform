@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Validador de Assinaturas</title>
+    <link th:href="@{/css/style.css}" rel="stylesheet">
+</head>
+
+<body>
+    <div class="header">
+        <h1>Validador de Assinaturas PDF</h1>
+        <div class="user-info" th:if="${session.loggedUser}">
+            <span>Bem-vindo(a), <strong th:text="${session.userName}">Usuário</strong>!</span>
+            <a th:href="@{/validator}" class="validator-btn">Validador</a>
+            <a th:href="@{/profile}" class="profile-btn">Perfil</a>
+            <a th:href="@{/logout}" class="logout-btn">Sair</a>
+        </div>
+        <div th:unless="${session.loggedUser}">
+            <a th:href="@{/login}" class="login-btn">Fazer Login</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <form method="POST" enctype="multipart/form-data" th:action="@{/validate-document}">
+            <div class="form-field">
+                <label for="arquivo">Selecione o PDF para validar:</label>
+                <input type="file" id="arquivo" name="arquivo" accept="application/pdf" required />
+            </div>
+            <div>
+                <button type="submit">Verificar Assinaturas</button>
+            </div>
+        </form>
+
+        <div th:if="${result != null}">
+
+            <div th:if="${result.signedByUs}" class="validation-result valid-org">
+                <span class="status-icon">✅</span>
+                <h3>Documento Autêntico</h3>
+                <p>Este documento possui uma assinatura digital válida emitida pela nossa organização.</p>
+
+                <div th:if="${result.hasOtherSubscriptions}" class="sub-info">
+                    <strong>Nota:</strong> O documento também contém assinaturas de terceiros.
+                </div>
+            </div>
+
+            <div th:if="${!result.signedByUs and result.hasOtherSubscriptions}" class="validation-result valid-others">
+                <span class="status-icon">⚠️</span>
+                <h3>Assinatura Externa Detectada</h3>
+                <p>O documento <strong>NÃO</strong> foi assinado pelo nosso certificado.</p>
+                <div class="sub-info">
+                    Porém, foram encontradas outras assinaturas digitais válidas no arquivo.
+                </div>
+            </div>
+
+            <div th:if="${!result.signedByUs and !result.hasOtherSubscriptions}" class="validation-result invalid">
+                <span class="status-icon">❌</span>
+                <h3>Nenhuma Assinatura Válida</h3>
+                <p>Não foi possível identificar nenhuma assinatura digital válida neste documento.</p>
+            </div>
+
+        </div>
+
+        <div th:if="${error}" class="alert alert-error" style="margin-top: 15px;">
+            <p th:text="${error}"></p>
+        </div>
+    </div>
+</body>
+
+</html>
