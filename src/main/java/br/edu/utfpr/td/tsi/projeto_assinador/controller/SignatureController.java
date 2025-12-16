@@ -2,7 +2,6 @@ package br.edu.utfpr.td.tsi.projeto_assinador.controller;
 
 import br.edu.utfpr.td.tsi.projeto_assinador.service.SignatureService;
 import jakarta.servlet.http.HttpSession;
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;

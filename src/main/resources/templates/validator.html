@@ -38,22 +38,9 @@
                 <span class="status-icon">✅</span>
                 <h3>Documento Autêntico</h3>
                 <p>Este documento possui uma assinatura digital válida emitida pela nossa organização.</p>
-
-                <div th:if="${result.hasOtherSubscriptions}" class="sub-info">
-                    <strong>Nota:</strong> O documento também contém assinaturas de terceiros.
-                </div>
             </div>
 
-            <div th:if="${!result.signedByUs and result.hasOtherSubscriptions}" class="validation-result valid-others">
-                <span class="status-icon">⚠️</span>
-                <h3>Assinatura Externa Detectada</h3>
-                <p>O documento <strong>NÃO</strong> foi assinado pelo nosso certificado.</p>
-                <div class="sub-info">
-                    Porém, foram encontradas outras assinaturas digitais válidas no arquivo.
-                </div>
-            </div>
-
-            <div th:if="${!result.signedByUs and !result.hasOtherSubscriptions}" class="validation-result invalid">
+            <div th:if="${!result.signedByUs}" class="validation-result invalid">
                 <span class="status-icon">❌</span>
                 <h3>Nenhuma Assinatura Válida</h3>
                 <p>Não foi possível identificar nenhuma assinatura digital válida neste documento.</p>

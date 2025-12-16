@@ -37,38 +37,35 @@ public class ValidatorService {
 
     public ValidationResultDTO validateDocument(byte[] bytes) {
         boolean signedbyUs = false;
-        boolean hasOtherSignatures = false;
 
         try (PDDocument document = PDDocument.load(bytes)) {
             List<PDSignature> signatureDictionaries = document.getSignatureDictionaries();
 
             if (signatureDictionaries.isEmpty()) {
-                return new ValidationResultDTO(false, false);
+                return new ValidationResultDTO(false);
             }
 
             X509Certificate certificate = loadCertificate();
 
             for (PDSignature signature : signatureDictionaries) {
-                
+
                 try (InputStream byteArrayStream = new ByteArrayInputStream(bytes)) {
                     byte[] contents = signature.getContents(byteArrayStream);
-                    
+
                     boolean ourSignature = checkOurSignature(contents, certificate);
 
                     if (ourSignature) {
                         signedbyUs = true;
-                    } else {
-                        hasOtherSignatures = true;
                     }
                 }
             }
 
         } catch (Exception e) {
             e.printStackTrace();
-            return new ValidationResultDTO(false, false);
+            return new ValidationResultDTO(false);
         }
 
-        return new ValidationResultDTO(signedbyUs, hasOtherSignatures);
+        return new ValidationResultDTO(signedbyUs);
     }
 
     private X509Certificate loadCertificate() throws Exception {
@@ -76,7 +73,7 @@ public class ValidatorService {
         try (InputStream certStream = new FileInputStream(certificatePath)) {
             keyStore.load(certStream, certificatePassword.toCharArray());
         }
-        
+
         String alias = keyStore.aliases().nextElement();
         return (X509Certificate) keyStore.getCertificate(alias);
     }
@@ -87,11 +84,12 @@ public class ValidatorService {
             Store<X509CertificateHolder> certificatesStore = signedData.getCertificates();
             SignerInformationStore signers = signedData.getSignerInfos();
             Collection<SignerInformation> c = signers.getSigners();
-            
+
             for (SignerInformation signer : c) {
                 @SuppressWarnings("unchecked")
-                Collection<X509CertificateHolder> certCollection = (Collection<X509CertificateHolder>) certificatesStore.getMatches(signer.getSID());
-                
+                Collection<X509CertificateHolder> certCollection = (Collection<X509CertificateHolder>) certificatesStore
+                        .getMatches(signer.getSID());
+
                 for (X509CertificateHolder certHolder : certCollection) {
                     X509Certificate certSubscriber = new org.bouncycastle.cert.jcajce.JcaX509CertificateConverter()
                             .setProvider("BC")
@@ -99,7 +97,7 @@ public class ValidatorService {
 
                     try {
                         certSubscriber.verify(config.getPublicKey());
-                        return true; 
+                        return true;
                     } catch (Exception e) {
                         System.err.println("Erro: " + e.getMessage());
                     }
