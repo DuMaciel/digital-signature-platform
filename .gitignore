@@ -52,10 +52,4 @@ Desktop.ini
 # ============================
 *.log
 
-# ============================
-# Certificados / chaves (exemplo local)
-# ============================
-src/main/resources/certificados/*.p12
-src/main/resources/certificados/*.key
-
 .docker
