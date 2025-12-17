@@ -199,6 +199,7 @@ public class AuthController {
 
 		try {
 			userService.enable2FA(user.getId(), Integer.parseInt(validationDTO.getCode()));
+			session.removeAttribute("show2FAModal");
 
 			redirectAttributes.addFlashAttribute("success", "Autenticação de dois fatores configurada com sucesso!");
 			return REDIRECT_HOME;
