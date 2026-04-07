@@ -39,6 +39,6 @@ public final class CpfValidator {
     public static String mask(String cpf) {
         String sanitized = sanitize(cpf);
         if (sanitized == null || sanitized.length() != 11) return cpf;
-        return "***." + sanitized.substring(3, 6) + "." + sanitized.substring(6, 9) + "-" + sanitized.substring(9);
+        return "***." + sanitized.substring(3, 6) + "." + sanitized.substring(6, 9) + "-**";
     }
 }

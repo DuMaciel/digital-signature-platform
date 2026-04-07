@@ -44,7 +44,7 @@ public class SignatureController {
 
     @GetMapping("/")
     public String index() {
-        return "redirect:/documents";
+        return "redirect:/sign-pdf";
     }
 
     @GetMapping("/sign-pdf")
@@ -114,7 +114,7 @@ public class SignatureController {
             if (userCpf == null || userCpf.isBlank()) {
                 model.addAttribute("error",
                         "É necessário cadastrar seu CPF no perfil antes de assinar documentos.");
-                return "redirect:/profile";
+                return "redirect:/account";
             }
 
             SignerIdentityDTO signerIdentity = SignerIdentityDTO.builder()

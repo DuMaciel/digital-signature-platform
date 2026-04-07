@@ -165,6 +165,7 @@ public class DocumentServiceImpl implements DocumentService {
         }
 
         document.setStatus(DocumentStatus.CANCELLED);
+        document.setFilesDeleteAt(LocalDateTime.now().plusDays(30));
         document.updateTimestamp();
         documentRepository.save(document);
 
@@ -186,6 +187,9 @@ public class DocumentServiceImpl implements DocumentService {
         SignatureDocument document = documentRepository.findById(documentId)
                 .orElseThrow(() -> new RuntimeException("Documento não encontrado"));
         assertAccess(document, userId, userEmail);
+        if (document.getCurrentFileId() == null) {
+            throw new RuntimeException("Os arquivos deste documento foram removidos após o período de retenção");
+        }
         return loadFromGridFs(document.getCurrentFileId());
     }
 
@@ -194,6 +198,9 @@ public class DocumentServiceImpl implements DocumentService {
         SignatureDocument document = documentRepository.findById(documentId)
                 .orElseThrow(() -> new RuntimeException("Documento não encontrado"));
         assertAccess(document, userId, userEmail);
+        if (document.getOriginalFileId() == null) {
+            throw new RuntimeException("Os arquivos deste documento foram removidos após o período de retenção");
+        }
         return loadFromGridFs(document.getOriginalFileId());
     }
 
@@ -235,6 +242,8 @@ public class DocumentServiceImpl implements DocumentService {
                 .totalSigners(doc.getTotalSigners())
                 .signedCount((int) signedCount)
                 .expiresAt(doc.getExpiresAt())
+                .filesDeleteAt(doc.getFilesDeleteAt())
+                .filesRemoved(doc.getOriginalFileId() == null)
                 .createdAt(doc.getCreatedAt())
                 .build();
     }

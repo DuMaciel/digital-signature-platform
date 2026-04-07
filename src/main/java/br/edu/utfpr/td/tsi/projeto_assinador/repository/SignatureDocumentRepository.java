@@ -16,4 +16,6 @@ public interface SignatureDocumentRepository extends MongoRepository<SignatureDo
     List<SignatureDocument> findByOwnerIdAndStatus(String ownerId, DocumentStatus status);
 
     List<SignatureDocument> findByStatusAndExpiresAtBefore(DocumentStatus status, LocalDateTime dateTime);
+
+    List<SignatureDocument> findByFilesDeleteAtBeforeAndOriginalFileIdNotNull(LocalDateTime dateTime);
 }

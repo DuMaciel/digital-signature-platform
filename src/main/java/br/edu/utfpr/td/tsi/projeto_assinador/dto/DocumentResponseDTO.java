@@ -21,6 +21,8 @@ public class DocumentResponseDTO {
     private int totalSigners;
     private int signedCount;
     private LocalDateTime expiresAt;
+    private LocalDateTime filesDeleteAt;
+    private boolean filesRemoved;
     private LocalDateTime createdAt;
     private List<SignatureRequestResponseDTO> requests;
 }

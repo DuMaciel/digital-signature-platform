@@ -78,7 +78,7 @@
                         <td class="td-cell">
                             <div class="flex gap-2">
                                 <a th:href="@{/documents/{id}(id=${doc.id})}" class="btn btn-outline btn-sm">Detalhes</a>
-                                <a th:if="${doc.status.name() == 'COMPLETED'}" th:href="@{/documents/{id}/download(id=${doc.id})}" class="btn btn-dark btn-sm">Baixar</a>
+                                <a th:if="${doc.status.name() == 'COMPLETED' && !doc.filesRemoved}" th:href="@{/documents/{id}/download(id=${doc.id})}" class="btn btn-dark btn-sm">Baixar</a>
                             </div>
                         </td>
                     </tr>

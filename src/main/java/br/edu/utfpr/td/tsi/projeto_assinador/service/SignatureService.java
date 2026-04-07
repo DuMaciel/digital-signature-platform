@@ -438,6 +438,6 @@ public class SignatureService {
 
     private String maskCpf(String cpf) {
         if (cpf == null || cpf.length() != 11) return "***.***.***-**";
-        return "***." + cpf.substring(3, 6) + "." + cpf.substring(6, 9) + "-" + cpf.substring(9);
+        return "***." + cpf.substring(3, 6) + "." + cpf.substring(6, 9) + "-**";
     }
 }

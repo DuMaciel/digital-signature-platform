@@ -45,6 +45,8 @@ public class SignatureDocument {
 
     private LocalDateTime expiresAt;
 
+    private LocalDateTime filesDeleteAt;
+
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();
 

@@ -137,7 +137,7 @@ public class SigningController {
             if (userCpf == null || userCpf.isBlank()) {
                 redirectAttributes.addFlashAttribute("error",
                         "É necessário cadastrar seu CPF no perfil antes de assinar.");
-                return "redirect:/profile";
+                return "redirect:/account";
             }
 
             SignerIdentityDTO signerIdentity = SignerIdentityDTO.builder()

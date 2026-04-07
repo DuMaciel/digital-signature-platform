@@ -30,46 +30,6 @@
         <a th:href="@{/pdf-assinado}" target="_blank">Clique aqui para visualizar</a>
     </div>
 
-    <!-- 2FA Modal -->
-    <div th:if="${session.show2FAModal}" id="twoFactorModal" class="modal-backdrop">
-        <div class="modal-content">
-            <div class="px-8 py-6 bg-dark text-white rounded-t-xl">
-                <h2 class="m-0 text-white text-xl font-semibold">Proteja sua conta</h2>
-            </div>
-            <div class="px-8 py-6">
-                <p class="m-0 mb-3 leading-relaxed text-sm">Recomendamos que voce ative a <strong>Autenticacao de Dois Fatores (2FA)</strong> para maior seguranca.</p>
-                <div class="mt-4 flex items-center gap-2">
-                    <input type="checkbox" id="dontShowAgain" class="w-4 h-4 cursor-pointer accent-primary">
-                    <label for="dontShowAgain" class="m-0 font-normal cursor-pointer text-sm text-gray-500">Nao mostrar novamente</label>
-                </div>
-            </div>
-            <div class="px-8 py-4 bg-surface flex gap-3 justify-end rounded-b-xl">
-                <button type="button" onclick="closeModal()" class="btn btn-secondary">Fechar</button>
-                <a th:href="@{/setup-2fa}" class="btn btn-primary">Ativar 2FA</a>
-            </div>
-        </div>
-    </div>
-
 </div>
 </th:block>
-
-<script>
-    function closeModal() {
-        const dontShowAgain = document.getElementById('dontShowAgain').checked;
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = '/hide-2fa-modal';
-        const input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = 'hidePermanently';
-        input.value = dontShowAgain ? 'true' : 'false';
-        form.appendChild(input);
-        document.body.appendChild(form);
-        form.submit();
-    }
-    window.onload = function() {
-        var modal = document.getElementById('twoFactorModal');
-        if (modal) modal.style.display = 'flex';
-    };
-</script>
 </html>

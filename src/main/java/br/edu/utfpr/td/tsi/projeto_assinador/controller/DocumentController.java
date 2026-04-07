@@ -168,7 +168,21 @@ public class DocumentController {
         byte[] pdf = documentService.downloadCurrentPdf(id, userId, userEmail);
         ByteArrayResource resource = new ByteArrayResource(pdf);
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"documento-assinado.pdf\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"documento-assinado.pdf\"")
+                .contentType(MediaType.APPLICATION_PDF)
+                .contentLength(pdf.length)
+                .body(resource);
+    }
+
+    @GetMapping("/{id}/view")
+    public ResponseEntity<ByteArrayResource> viewPdf(@PathVariable String id, HttpSession session) {
+        String userId = (String) session.getAttribute("userId");
+        String userEmail = (String) session.getAttribute("userEmail");
+
+        byte[] pdf = documentService.downloadCurrentPdf(id, userId, userEmail);
+        ByteArrayResource resource = new ByteArrayResource(pdf);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"documento.pdf\"")
                 .contentType(MediaType.APPLICATION_PDF)
                 .contentLength(pdf.length)
                 .body(resource);
