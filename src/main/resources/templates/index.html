@@ -10,6 +10,7 @@
         <h1>Assinador Digital de PDF</h1>
         <div class="user-info" th:if="${session.loggedUser}">
             <span>Bem-vindo(a), <strong th:text="${session.userName}">Usuário</strong>!</span>
+            <a th:href="@{/documents}" class="validator-btn">Meus Documentos</a>
             <a th:href="@{/validator}" class="validator-btn">Validador</a>
             <a th:href="@{/profile}" class="profile-btn">Perfil</a>
             <a th:href="@{/logout}" class="logout-btn">Sair</a>

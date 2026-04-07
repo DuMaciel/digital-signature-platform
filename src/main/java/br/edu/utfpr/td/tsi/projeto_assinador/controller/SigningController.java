@@ -1,0 +1,187 @@
+package br.edu.utfpr.td.tsi.projeto_assinador.controller;
+
+import br.edu.utfpr.td.tsi.projeto_assinador.dto.SignerIdentityDTO;
+import br.edu.utfpr.td.tsi.projeto_assinador.model.SignatureRequest;
+import br.edu.utfpr.td.tsi.projeto_assinador.model.enums.SignatureRequestStatus;
+import br.edu.utfpr.td.tsi.projeto_assinador.service.SignatureRequestService;
+import br.edu.utfpr.td.tsi.projeto_assinador.service.SignatureService;
+import br.edu.utfpr.td.tsi.projeto_assinador.util.CpfValidator;
+import jakarta.servlet.http.HttpSession;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+@Slf4j
+@Controller
+@RequiredArgsConstructor
+public class SigningController {
+
+    private final SignatureRequestService signatureRequestService;
+
+    @Value("${app.base-url:}")
+    private String appBaseURL;
+
+    @GetMapping("/sign")
+    public String signLanding(@RequestParam("token") String token, HttpSession session,
+                               Model model, RedirectAttributes redirectAttributes) {
+        try {
+            SignatureRequest request = signatureRequestService.resolveToken(token);
+
+            if (request.getStatus() != SignatureRequestStatus.PENDING) {
+                model.addAttribute("error", "Esta solicitação de assinatura não está mais disponível.");
+                return "documents/sign-error";
+            }
+
+            // Check if user is logged in
+            String userEmail = (String) session.getAttribute("userEmail");
+            if (userEmail == null) {
+                session.setAttribute("redirectAfterLogin", "/sign?token=" + token);
+                redirectAttributes.addFlashAttribute("info",
+                        "Faça login para assinar o documento. Se não possui conta, cadastre-se primeiro.");
+                return "redirect:/login";
+            }
+
+            // Verify email matches
+            if (!userEmail.equalsIgnoreCase(request.getSignerEmail())) {
+                model.addAttribute("error",
+                        "Este link de assinatura foi enviado para " + request.getSignerEmail() +
+                        ". Faça login com o email correto.");
+                return "documents/sign-error";
+            }
+
+            // Redirect to preview
+            return "redirect:/sign/preview?token=" + token;
+
+        } catch (Exception e) {
+            model.addAttribute("error", e.getMessage());
+            return "documents/sign-error";
+        }
+    }
+
+    @GetMapping("/sign/preview")
+    public String signPreview(@RequestParam("token") String token, HttpSession session, Model model) {
+        String userEmail = (String) session.getAttribute("userEmail");
+        if (userEmail == null) {
+            return "redirect:/login";
+        }
+
+        try {
+            SignatureRequest request = signatureRequestService.resolveToken(token);
+
+            model.addAttribute("token", token);
+            model.addAttribute("requestId", request.getId());
+            model.addAttribute("userName", session.getAttribute("userName"));
+            model.addAttribute("userEmail", userEmail);
+            model.addAttribute("cpfMasked", CpfValidator.mask((String) session.getAttribute("userCpf")));
+            model.addAttribute("signDateTime", java.time.format.DateTimeFormatter
+                    .ofPattern("dd/MM/yyyy HH:mm:ss").format(java.time.LocalDateTime.now()));
+            model.addAttribute("documentHash", "");
+            model.addAttribute("validatorURL", appBaseURL + "/validator");
+            return "documents/sign";
+
+        } catch (Exception e) {
+            model.addAttribute("error", e.getMessage());
+            return "documents/sign-error";
+        }
+    }
+
+    @GetMapping("/sign/preview/pdf")
+    public ResponseEntity<ByteArrayResource> signPreviewPdf(@RequestParam("token") String token,
+                                                              HttpSession session) {
+        if (session.getAttribute("userEmail") == null) {
+            return ResponseEntity.status(401).build();
+        }
+
+        try {
+            SignatureRequest request = signatureRequestService.resolveToken(token);
+            byte[] pdf = signatureRequestService.getCurrentPdfForRequest(request.getId());
+            ByteArrayResource resource = new ByteArrayResource(pdf);
+            return ResponseEntity.ok()
+                    .contentLength(pdf.length)
+                    .contentType(MediaType.APPLICATION_PDF)
+                    .body(resource);
+        } catch (Exception e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @PostMapping("/sign/execute")
+    public String executeSign(
+            @RequestParam("token") String token,
+            @RequestParam("stampX") double stampX,
+            @RequestParam("stampYFromBottom") double stampYFromBottom,
+            @RequestParam("pageNumber") int pageNumber,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+
+        String userEmail = (String) session.getAttribute("userEmail");
+        if (userEmail == null) {
+            return "redirect:/login";
+        }
+
+        try {
+            SignatureRequest request = signatureRequestService.resolveToken(token);
+
+            String userName = (String) session.getAttribute("userName");
+            String userCpf = (String) session.getAttribute("userCpf");
+
+            if (userCpf == null || userCpf.isBlank()) {
+                redirectAttributes.addFlashAttribute("error",
+                        "É necessário cadastrar seu CPF no perfil antes de assinar.");
+                return "redirect:/profile";
+            }
+
+            SignerIdentityDTO signerIdentity = SignerIdentityDTO.builder()
+                    .fullName(userName)
+                    .email(userEmail)
+                    .cpf(userCpf)
+                    .build();
+
+            int normalizedPage = Math.max(pageNumber, 1);
+            SignatureService.SignaturePlacement placement = new SignatureService.SignaturePlacement(
+                    normalizedPage - 1, stampX, stampYFromBottom);
+
+            signatureRequestService.signDocument(request.getId(), signerIdentity, placement);
+
+            redirectAttributes.addFlashAttribute("success", "Documento assinado com sucesso!");
+            return "redirect:/documents/" + request.getDocumentId();
+
+        } catch (Exception e) {
+            log.error("Erro ao assinar: {}", e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "Erro ao assinar: " + e.getMessage());
+            return "redirect:/sign/preview?token=" + token;
+        }
+    }
+
+    @PostMapping("/sign/reject")
+    public String rejectSign(
+            @RequestParam("token") String token,
+            @RequestParam(value = "reason", required = false) String reason,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+
+        String userId = (String) session.getAttribute("userId");
+        if (userId == null) {
+            return "redirect:/login";
+        }
+
+        try {
+            SignatureRequest request = signatureRequestService.resolveToken(token);
+            signatureRequestService.rejectSignature(request.getId(), userId, reason);
+            redirectAttributes.addFlashAttribute("success", "Assinatura recusada.");
+            return "redirect:/documents";
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/documents";
+        }
+    }
+}

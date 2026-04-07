@@ -34,6 +34,9 @@ public class User {
     @Indexed(unique = true)
     private String email;
 
+    @Indexed(unique = true, sparse = true)
+    private String cpf;
+
     private String passwordHash; // Initially null until set during verification
 
     @Builder.Default
@@ -42,6 +45,10 @@ public class User {
     private String emailVerificationToken;
 
     private LocalDateTime emailVerificationExpiry;
+
+    private String passwordResetToken;
+
+    private LocalDateTime passwordResetExpiry;
 
     private String twoFactorSecret;
 

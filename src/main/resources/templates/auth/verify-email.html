@@ -2,59 +2,58 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
 <meta charset="UTF-8">
-<title>Definir Senha e Verificar Email</title>
+<title>Verificação de Email e Identidade</title>
 <link th:href="@{/css/style.css}" rel="stylesheet">
 </head>
 <body>
 	<div class="form-container">
 		<!-- Show form if token is valid -->
 		<div th:if="${token != null}">
-			<h1>Defina Sua Senha</h1>
+			<h1>Complete seu Cadastro</h1>
 			<div class="info-box">
-				<p>Olá <strong th:text="${userName}">Usuário</strong>!</p>
-				<p>Bem-vindo(a) ao <strong>Assinador Digital</strong>!</p>
 				<p>Email: <strong th:text="${userEmail}"></strong></p>
+				<p>Para concluir, envie o PDF da sua CNH Digital e defina sua senha.</p>
 			</div>
-			<p>Por favor, defina uma senha segura para sua conta:</p>
-			
+
 			<!-- Error Message -->
 			<div th:if="${error}" class="alert alert-error">
 				<p th:text="${error}"></p>
 			</div>
-			
-			<form th:action="@{/verify-email(token=${token})}" th:object="${passwordSetupDTO}" method="post">
+
+			<form th:action="@{/verify-email(token=${token})}" method="post" enctype="multipart/form-data">
+				<div class="form-field">
+					<label for="cnhPdf">CNH Digital:</label>
+					<input type="file" id="cnhPdf" name="cnhPdf" accept="application/pdf" required>
+					<small style="color: #718096; display: block; margin-top: 4px;">
+						Exporte sua CNH pelo aplicativo CNH do Brasil.
+					</small>
+				</div>
 				<div class="form-field">
 					<label for="password">Senha:</label>
-					<input type="password" id="password" th:field="*{password}" 
-						placeholder="Mínimo 8 caracteres" required>
-					<span th:if="${#fields.hasErrors('password')}" th:errors="*{password}" class="error-message"></span>
+					<input type="password" id="password" name="password"
+						placeholder="Mínimo 8 caracteres" required minlength="8">
 				</div>
 				<div class="form-field">
 					<label for="confirmPassword">Confirme a Senha:</label>
-					<input type="password" id="confirmPassword" th:field="*{confirmPassword}" 
+					<input type="password" id="confirmPassword" name="confirmPassword"
 						placeholder="Digite a senha novamente" required>
-					<span th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}" class="error-message"></span>
 				</div>
 				<div>
-					<button type="submit">Confirmar e Continuar</button>
+					<button type="submit">Verificar e Criar Conta</button>
 				</div>
 			</form>
-			
+
 			<p class="help-text">
 				<small>
-					<strong>Dica:</strong> Use uma senha forte com pelo menos 8 caracteres, 
+					<strong>Dica:</strong> Use uma senha forte com pelo menos 8 caracteres,
 					incluindo letras maiúsculas, minúsculas, números e caracteres especiais.
 				</small>
 			</p>
-			<p class="help-text">
-				<small>Após definir sua senha, você será automaticamente conectado e 
-				solicitado a configurar a autenticação de dois fatores para maior segurança.</small>
-			</p>
 		</div>
-		
+
 		<!-- Show error if token is invalid -->
 		<div th:if="${token == null}">
-			<h1>✗ Erro na Verificação</h1>
+			<h1>Erro na Verificação</h1>
 			<div class="alert alert-error">
 				<p th:text="${error}">Erro ao verificar email</p>
 			</div>

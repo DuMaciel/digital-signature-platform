@@ -14,86 +14,76 @@
             <a th:href="@{/logout}" class="logout-btn">Sair</a>
         </div>
     </div>
-    
+
     <div class="container profile-container">
-        <!-- Success/Error Messages -->
         <div th:if="${success}" class="alert alert-success">
             <p th:text="${success}"></p>
         </div>
-        
+
         <div th:if="${error}" class="alert alert-error">
             <p th:text="${error}"></p>
         </div>
-        
-        <div th:if="${info}" class="alert alert-info">
-            <p th:text="${info}"></p>
-        </div>
-        
-        <!-- User Information Section -->
+
+        <!-- User Information Section (read-only) -->
         <div class="profile-section">
-            <h2>Informações da Conta</h2>
-            
+            <h2>Dados Verificados</h2>
+            <p style="color: #718096; font-size: 14px; margin-bottom: 15px;">
+                Dados extraídos da CNH Digital e verificados no cadastro.
+            </p>
+
             <div class="profile-info">
+                <div class="info-item">
+                    <label>Nome:</label>
+                    <span th:text="${user.name}">Nome Completo</span>
+                </div>
+
+                <div class="info-item">
+                    <label>CPF:</label>
+                    <span th:text="${maskedCpf}">***.000.000-00</span>
+                </div>
+
                 <div class="info-item">
                     <label>Email:</label>
                     <span th:text="${user.email}">email@example.com</span>
                 </div>
-                
+
                 <div class="info-item">
                     <label>Cadastrado em:</label>
                     <span th:text="${#temporals.format(user.createdAt, 'dd/MM/yyyy HH:mm')}">01/01/2023</span>
                 </div>
             </div>
         </div>
-        
-        <!-- Update Name Section -->
-        <div class="profile-section">
-            <h2>Atualizar Nome</h2>
-            
-            <form th:action="@{/profile/update-name}" th:object="${profileUpdateDTO}" method="post">
-                <div class="form-field">
-                    <label for="name">Nome:</label>
-                    <input type="text" 
-                        id="name" 
-                        th:field="*{name}" 
-                        placeholder="Seu nome completo"
-                        required>
-                    <span th:if="${#fields.hasErrors('name')}" th:errors="*{name}" class="error-message"></span>
-                </div>
-                <button type="submit">Atualizar Nome</button>
-            </form>
-        </div>
-        
+
         <!-- Two-Factor Authentication Section -->
         <div class="profile-section">
             <h2>Autenticação de Dois Fatores (2FA)</h2>
-            
+
             <div class="twofa-status">
                 <div th:if="${twoFactorEnabled}" class="status-enabled">
-                    <div class="status-icon">✓</div>
+                    <div class="status-icon">&#10003;</div>
                     <div class="status-text">
                         <strong>2FA Ativado</strong>
                         <p>Sua conta está protegida com autenticação de dois fatores.</p>
                     </div>
                 </div>
-                
+
                 <div th:unless="${twoFactorEnabled}" class="status-disabled">
-                    <div class="status-icon">⚠</div>
+                    <div class="status-icon">&#9888;</div>
                     <div class="status-text">
                         <strong>2FA Desativado</strong>
                         <p>Recomendamos ativar a autenticação de dois fatores para maior segurança.</p>
                     </div>
                 </div>
             </div>
-            
+
             <div class="twofa-actions">
                 <div th:if="${twoFactorEnabled}">
-                    <form th:action="@{/disable-2fa}" method="post" 
+                    <form th:action="@{/disable-2fa}" method="post"
                         onsubmit="return confirm('Tem certeza que deseja desabilitar a autenticação de dois fatores?');">
                         <button type="submit" class="button-danger">Desabilitar 2FA</button>
                     </form>
                 </div>
-                
+
                 <div th:unless="${twoFactorEnabled}">
                     <a th:href="@{/setup-2fa}" class="button-primary">Ativar 2FA</a>
                 </div>

@@ -24,31 +24,53 @@ public class AuthenticationInterceptor implements HandlerInterceptor {
         "/login",
         "/register",
         "/verify-email",
-        "/validate-2fa"
+        "/validate-2fa",
+        "/validator",
+        "/validate-document",
+        "/forgot-password",
+        "/reset-password"
     );
 
     private static final List<String> PUBLIC_PREFIXES = List.of(
         "/css/",
         "/js/",
-        "/images/"
+        "/images/",
+        "/favicon"
+    );
+
+    private static final Set<String> NON_REDIRECT_PATHS = Set.of(
+        "/error",
+        "/favicon.ico"
     );
 
     @Override
     public boolean preHandle(@NonNull HttpServletRequest request,@NonNull HttpServletResponse response,@NonNull Object handler) throws Exception {
         String requestURI = request.getRequestURI();
-        
+
         // Allow access to public resources
         if (PUBLIC_ENDPOINTS.contains(requestURI) ||
-            PUBLIC_PREFIXES.stream().anyMatch(requestURI::startsWith)) {
+            PUBLIC_PREFIXES.stream().anyMatch(requestURI::startsWith) ||
+            NON_REDIRECT_PATHS.contains(requestURI)) {
             return true;
         }
-        
+
         // Check if user is authenticated
         HttpSession session = request.getSession(false);
         if (session != null && session.getAttribute("loggedUser") != null) {
             return true;
         }
-        
+
+        // Save the original URL for redirect after login (only useful pages)
+        HttpSession newSession = request.getSession(true);
+        if ("GET".equalsIgnoreCase(request.getMethod())) {
+            String fullUrl = requestURI;
+            String queryString = request.getQueryString();
+            if (queryString != null) {
+                fullUrl += "?" + queryString;
+            }
+            newSession.setAttribute("redirectAfterLogin", fullUrl);
+        }
+
         // User is not authenticated, redirect to login
         log.info("Usuário não autenticado tentando acessar: {}", requestURI);
         response.sendRedirect("/login");

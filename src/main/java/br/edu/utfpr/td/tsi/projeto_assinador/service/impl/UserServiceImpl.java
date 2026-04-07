@@ -1,9 +1,11 @@
 package br.edu.utfpr.td.tsi.projeto_assinador.service.impl;
 
+import br.edu.utfpr.td.tsi.projeto_assinador.dto.ProfileUpdateDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.TwoFactorSetupDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.UserLoginDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.UserRegistrationDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.UserResponseDTO;
+import br.edu.utfpr.td.tsi.projeto_assinador.util.CpfValidator;
 import br.edu.utfpr.td.tsi.projeto_assinador.exception.EmailNotVerifiedException;
 import br.edu.utfpr.td.tsi.projeto_assinador.exception.Invalid2FACodeException;
 import br.edu.utfpr.td.tsi.projeto_assinador.exception.InvalidCredentialsException;
@@ -43,17 +45,27 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserResponseDTO registerUser(UserRegistrationDTO registrationDTO) {
-        log.info("Tentando registrar novo usuário com email: {}", registrationDTO.getEmail());
+        log.info("Tentativa de registro com email: {}", registrationDTO.getEmail());
 
-        // Check if a verified user already exists with this email
         Optional<User> existingUser = userRepository.findByEmail(registrationDTO.getEmail());
+
+        // Already verified - send notice email with reset link instead of revealing that account exists
         if (existingUser.isPresent() && existingUser.get().isEmailVerified()) {
-            log.warn("Tentativa de registro com email já existente e verificado: {}", registrationDTO.getEmail());
-            throw new UserAlreadyExistsException("Já existe um usuário cadastrado com este email");
+            log.info("Email já cadastrado e verificado, enviando aviso: {}", registrationDTO.getEmail());
+            User user = existingUser.get();
+
+            // Generate password reset token so the email includes a direct reset link
+            String resetToken = RandomStringUtils.randomAlphanumeric(64);
+            user.setPasswordResetToken(resetToken);
+            user.setPasswordResetExpiry(LocalDateTime.now().plusHours(1));
+            user.updateTimestamp();
+            userRepository.save(user);
+
+            emailService.sendAlreadyRegisteredNotice(user.getEmail(), user.getName(), resetToken);
+            return mapToResponseDTO(user);
         }
 
-        // If user exists but email is not verified, delete the old registration and
-        // allow re-registration
+        // Exists but not verified - delete and re-register
         if (existingUser.isPresent() && !existingUser.get().isEmailVerified()) {
             log.info("Removendo registro não verificado anterior para email: {}", registrationDTO.getEmail());
             userRepository.delete(existingUser.get());
@@ -63,11 +75,10 @@ public class UserServiceImpl implements UserService {
         String verificationToken = RandomStringUtils.randomAlphanumeric(64);
         LocalDateTime tokenExpiry = LocalDateTime.now().plusHours(24);
 
-        // Create new user without password (will be set during verification)
         User user = User.builder()
-                .name(registrationDTO.getName())
+                .name(registrationDTO.getEmail())
                 .email(registrationDTO.getEmail())
-                .passwordHash(null) // Password will be set during email verification
+                .passwordHash(null)
                 .emailVerified(false)
                 .emailVerificationToken(verificationToken)
                 .emailVerificationExpiry(tokenExpiry)
@@ -77,10 +88,9 @@ public class UserServiceImpl implements UserService {
                 .build();
 
         User savedUser = userRepository.save(user);
-        log.info("Usuário registrado com sucesso (senha será definida na verificação): {}", savedUser.getId());
+        log.info("Usuário registrado (verificação pendente): {}", savedUser.getId());
 
-        // Send verification email
-        emailService.sendVerificationEmail(savedUser.getEmail(), savedUser.getName(), verificationToken);
+        emailService.sendVerificationEmail(savedUser.getEmail(), savedUser.getEmail(), verificationToken);
 
         return mapToResponseDTO(savedUser);
     }
@@ -146,6 +156,44 @@ public class UserServiceImpl implements UserService {
 
         User verifiedUser = userRepository.save(user);
         log.info("Senha definida e email verificado com sucesso para usuário: {}", verifiedUser.getEmail());
+
+        return mapToResponseDTO(verifiedUser);
+    }
+
+    @Override
+    @Transactional
+    public UserResponseDTO completeVerificationWithCnh(String token, String name, String cpf, String password) {
+        log.info("Completando verificação com dados da CNH");
+
+        User user = getValidUserForVerification(token);
+
+        if (user.isEmailVerified()) {
+            log.info("Email já verificado para usuário: {}", user.getEmail());
+            return mapToResponseDTO(user);
+        }
+
+        // Check CPF uniqueness
+        String sanitizedCpf = CpfValidator.sanitize(cpf);
+        Optional<User> existingCpfUser = userRepository.findByCpf(sanitizedCpf);
+        if (existingCpfUser.isPresent() && !existingCpfUser.get().getId().equals(user.getId())) {
+            if (existingCpfUser.get().isEmailVerified()) {
+                throw new UserAlreadyExistsException("Já existe um usuário cadastrado com este CPF");
+            } else {
+                userRepository.delete(existingCpfUser.get());
+            }
+        }
+
+        // Set identity data from CNH and password
+        user.setName(name);
+        user.setCpf(sanitizedCpf);
+        user.setPasswordHash(passwordEncoder.encode(password));
+        user.setEmailVerified(true);
+        user.setEmailVerificationToken(null);
+        user.setEmailVerificationExpiry(null);
+        user.updateTimestamp();
+
+        User verifiedUser = userRepository.save(user);
+        log.info("Verificação completa com CNH para usuário: {} - Nome: {}", verifiedUser.getEmail(), name);
 
         return mapToResponseDTO(verifiedUser);
     }
@@ -256,6 +304,24 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    public UserResponseDTO updateProfile(String userId, ProfileUpdateDTO profileUpdateDTO) {
+        log.info("Atualizando perfil do usuário: {}", userId);
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> {
+                    log.warn("Usuário não encontrado para atualizar perfil: {}", userId);
+                    return new UserNotFoundException("Usuário não encontrado");
+                });
+
+        user.updateTimestamp();
+        User updatedUser = userRepository.save(user);
+
+        log.info("Perfil atualizado com sucesso para usuário: {}", userId);
+        return mapToResponseDTO(updatedUser);
+    }
+
+    @Override
+    @Transactional
     public UserResponseDTO disable2FA(String userId) {
         log.info("Desabilitando 2FA para usuário: {}", userId);
 
@@ -329,11 +395,57 @@ public class UserServiceImpl implements UserService {
      * @param user the user entity
      * @return the user response DTO
      */
+    @Override
+    @Transactional
+    public void requestPasswordReset(String email) {
+        log.info("Solicitação de redefinição de senha para: {}", email);
+
+        Optional<User> userOpt = userRepository.findByEmail(email);
+
+        // Always same response regardless of whether user exists (prevents enumeration)
+        if (userOpt.isEmpty() || !userOpt.get().isEmailVerified()) {
+            log.info("Email não encontrado ou não verificado para reset: {}", email);
+            return;
+        }
+
+        User user = userOpt.get();
+        String resetToken = RandomStringUtils.randomAlphanumeric(64);
+        user.setPasswordResetToken(resetToken);
+        user.setPasswordResetExpiry(LocalDateTime.now().plusHours(1));
+        user.updateTimestamp();
+        userRepository.save(user);
+
+        emailService.sendPasswordResetEmail(user.getEmail(), user.getName(), resetToken);
+        log.info("Token de redefinição de senha gerado para: {}", email);
+    }
+
+    @Override
+    @Transactional
+    public void resetPassword(String token, String newPassword) {
+        log.info("Redefinindo senha com token");
+
+        User user = userRepository.findByPasswordResetToken(token)
+                .orElseThrow(() -> new InvalidTokenException("Link de redefinição inválido ou expirado"));
+
+        if (user.getPasswordResetExpiry() == null || user.getPasswordResetExpiry().isBefore(LocalDateTime.now())) {
+            throw new InvalidTokenException("Link de redefinição expirado. Solicite um novo.");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setPasswordResetToken(null);
+        user.setPasswordResetExpiry(null);
+        user.updateTimestamp();
+        userRepository.save(user);
+
+        log.info("Senha redefinida com sucesso para: {}", user.getEmail());
+    }
+
     private UserResponseDTO mapToResponseDTO(User user) {
         return UserResponseDTO.builder()
                 .id(user.getId())
                 .name(user.getName())
                 .email(user.getEmail())
+                .cpf(CpfValidator.mask(user.getCpf()))
                 .createdAt(user.getCreatedAt())
                 .updatedAt(user.getUpdatedAt())
                 .build();

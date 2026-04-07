@@ -1,6 +1,11 @@
 package br.edu.utfpr.td.tsi.projeto_assinador.controller;
 
+import br.edu.utfpr.td.tsi.projeto_assinador.dto.SignerIdentityDTO;
+import br.edu.utfpr.td.tsi.projeto_assinador.model.SignatureAuditLog;
+import br.edu.utfpr.td.tsi.projeto_assinador.repository.SignatureAuditLogRepository;
 import br.edu.utfpr.td.tsi.projeto_assinador.service.SignatureService;
+import br.edu.utfpr.td.tsi.projeto_assinador.util.CpfValidator;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.File;
 import java.io.FileInputStream;
@@ -27,6 +32,9 @@ public class SignatureController {
     @Autowired
     private SignatureService signatureService;
 
+    @Autowired
+    private SignatureAuditLogRepository auditLogRepository;
+
     @Value("${app.base-url:}")
     private String appBaseURL;
 
@@ -52,6 +60,10 @@ public class SignatureController {
             model.addAttribute("fileName", file.getOriginalFilename());
             model.addAttribute("userName", session.getAttribute("userName"));
             model.addAttribute("userEmail", session.getAttribute("userEmail"));
+            model.addAttribute("cpfMasked", CpfValidator.mask((String) session.getAttribute("userCpf")));
+            model.addAttribute("signDateTime", java.time.format.DateTimeFormatter
+                    .ofPattern("dd/MM/yyyy HH:mm:ss").format(java.time.LocalDateTime.now()));
+            model.addAttribute("documentHash", "");
             model.addAttribute("validatorURL", appBaseURL + "/validator");
             return "signature-preview";
         } catch (IOException e) {
@@ -79,6 +91,7 @@ public class SignatureController {
                           @RequestParam("stampYFromBottom") double stampYFromBottom,
                           @RequestParam("pageNumber") int pageNumber,
                           HttpSession session,
+                          HttpServletRequest request,
                           Model model) {
 
         byte[] pendingPdf = (byte[]) session.getAttribute(PENDING_PDF_KEY);
@@ -91,6 +104,19 @@ public class SignatureController {
 
             String userName = requireSessionAttribute(session, "userName");
             String userEmail = requireSessionAttribute(session, "userEmail");
+            String userCpf = (String) session.getAttribute("userCpf");
+
+            if (userCpf == null || userCpf.isBlank()) {
+                model.addAttribute("error",
+                        "É necessário cadastrar seu CPF no perfil antes de assinar documentos.");
+                return "redirect:/profile";
+            }
+
+            SignerIdentityDTO signerIdentity = SignerIdentityDTO.builder()
+                    .fullName(userName)
+                    .email(userEmail)
+                    .cpf(userCpf.replaceAll("[^0-9]", ""))
+                    .build();
 
             int normalizedPage = Math.max(pageNumber, 1);
             SignatureService.SignaturePlacement placement = new SignatureService.SignaturePlacement(
@@ -99,8 +125,31 @@ public class SignatureController {
                     stampYFromBottom
             );
 
-            signatureService.signPDF(pendingPdf, output, userName, userEmail, placement);
+            signatureService.signPDF(pendingPdf, output, signerIdentity, placement);
             model.addAttribute("pdfSigned", true);
+
+            // Record audit log
+            try {
+                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                String docHash = bytesToHex(md.digest(pendingPdf));
+                byte[] signedBytes = java.nio.file.Files.readAllBytes(outputFile.toPath());
+                String signedHash = bytesToHex(md.digest(signedBytes));
+                String cpfHash = bytesToHex(md.digest(signerIdentity.getCpf().getBytes()));
+
+                auditLogRepository.save(SignatureAuditLog.builder()
+                        .userId((String) session.getAttribute("userId"))
+                        .signerName(signerIdentity.getFullName())
+                        .signerCpfHash(cpfHash)
+                        .signerEmail(signerIdentity.getEmail())
+                        .documentHashSha256(docHash)
+                        .signedDocumentHashSha256(signedHash)
+                        .signedAt(java.time.LocalDateTime.now())
+                        .ipAddress(request.getRemoteAddr())
+                        .signatureReason("Assinatura eletrônica avançada - Lei 14.063/2020")
+                        .build());
+            } catch (Exception auditEx) {
+                System.err.println("Erro ao registrar auditoria: " + auditEx.getMessage());
+            }
 
             session.removeAttribute(PENDING_PDF_KEY);
             session.removeAttribute(PENDING_NAME_KEY);
@@ -128,6 +177,12 @@ public class SignatureController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"pdf-assinado.pdf\"")
                 .contentType(MediaType.APPLICATION_PDF)
                 .body(resource);
+    }
+
+    private static String bytesToHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder();
+        for (byte b : bytes) sb.append(String.format("%02x", b));
+        return sb.toString();
     }
 
     private String requireSessionAttribute(HttpSession session, String attributeName) {

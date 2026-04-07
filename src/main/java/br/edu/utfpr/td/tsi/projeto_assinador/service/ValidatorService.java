@@ -2,6 +2,11 @@ package br.edu.utfpr.td.tsi.projeto_assinador.service;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
+import org.bouncycastle.asn1.ASN1ObjectIdentifier;
+import org.bouncycastle.asn1.x500.RDN;
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x500.style.BCStyle;
+import org.bouncycastle.asn1.x500.style.IETFUtils;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cms.CMSSignedData;
 import org.bouncycastle.cms.SignerInformation;
@@ -11,12 +16,17 @@ import org.bouncycastle.util.Store;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.ValidationResultDTO;
+import br.edu.utfpr.td.tsi.projeto_assinador.dto.ValidationResultDTO.SignatureInfoDTO;
+import br.edu.utfpr.td.tsi.projeto_assinador.util.CpfValidator;
+
 import java.io.ByteArrayInputStream;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.security.KeyStore;
 import java.security.Security;
 import java.security.cert.X509Certificate;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
@@ -36,7 +46,8 @@ public class ValidatorService {
     private String certificatePassword;
 
     public ValidationResultDTO validateDocument(byte[] bytes) {
-        boolean signedbyUs = false;
+        boolean signedByUs = false;
+        List<SignatureInfoDTO> signatureInfos = new ArrayList<>();
 
         try (PDDocument document = PDDocument.load(bytes)) {
             List<PDSignature> signatureDictionaries = document.getSignatureDictionaries();
@@ -45,27 +56,29 @@ public class ValidatorService {
                 return new ValidationResultDTO(false);
             }
 
-            X509Certificate certificate = loadCertificate();
+            X509Certificate caCertificate = loadCertificate();
 
             for (PDSignature signature : signatureDictionaries) {
-
                 try (InputStream byteArrayStream = new ByteArrayInputStream(bytes)) {
                     byte[] contents = signature.getContents(byteArrayStream);
-
-                    boolean ourSignature = checkOurSignature(contents, certificate);
-
-                    if (ourSignature) {
-                        signedbyUs = true;
+                    SignatureInfoDTO info = extractSignatureInfo(contents, caCertificate, signature);
+                    if (info != null) {
+                        signatureInfos.add(info);
+                        if (info.isValid()) {
+                            signedByUs = true;
+                        }
                     }
                 }
             }
-
         } catch (Exception e) {
             e.printStackTrace();
             return new ValidationResultDTO(false);
         }
 
-        return new ValidationResultDTO(signedbyUs);
+        return ValidationResultDTO.builder()
+                .signedByUs(signedByUs)
+                .signatures(signatureInfos)
+                .build();
     }
 
     private X509Certificate loadCertificate() throws Exception {
@@ -78,7 +91,7 @@ public class ValidatorService {
         return (X509Certificate) keyStore.getCertificate(alias);
     }
 
-    private boolean checkOurSignature(byte[] cmsData, X509Certificate config) {
+    private SignatureInfoDTO extractSignatureInfo(byte[] cmsData, X509Certificate caCert, PDSignature pdSignature) {
         try {
             CMSSignedData signedData = new CMSSignedData(cmsData);
             Store<X509CertificateHolder> certificatesStore = signedData.getCertificates();
@@ -91,21 +104,49 @@ public class ValidatorService {
                         .getMatches(signer.getSID());
 
                 for (X509CertificateHolder certHolder : certCollection) {
-                    X509Certificate certSubscriber = new org.bouncycastle.cert.jcajce.JcaX509CertificateConverter()
+                    X509Certificate cert = new org.bouncycastle.cert.jcajce.JcaX509CertificateConverter()
                             .setProvider("BC")
                             .getCertificate(certHolder);
 
+                    boolean valid = false;
                     try {
-                        certSubscriber.verify(config.getPublicKey());
-                        return true;
-                    } catch (Exception e) {
-                        System.err.println("Erro: " + e.getMessage());
+                        cert.verify(caCert.getPublicKey());
+                        valid = true;
+                    } catch (Exception ignored) {
                     }
+
+                    X500Name subject = certHolder.getSubject();
+                    String signerName = extractRdn(subject, BCStyle.CN);
+                    String cpfRaw = extractRdn(subject, BCStyle.SERIALNUMBER);
+                    String email = extractRdn(subject, BCStyle.E);
+
+                    String signedAt = null;
+                    if (pdSignature.getSignDate() != null) {
+                        signedAt = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss")
+                                .format(pdSignature.getSignDate().getTime());
+                    }
+
+                    return SignatureInfoDTO.builder()
+                            .signerName(signerName)
+                            .signerCpf(cpfRaw != null ? CpfValidator.mask(cpfRaw) : null)
+                            .signerEmail(email)
+                            .signedAt(signedAt)
+                            .signatureReason(pdSignature.getReason())
+                            .certificateIssuer(certHolder.getIssuer().toString())
+                            .certificateSubjectDN(subject.toString())
+                            .valid(valid)
+                            .build();
                 }
             }
         } catch (Exception e) {
             System.err.println("Erro ao processar bloco CMS: " + e.getMessage());
         }
-        return false;
+        return null;
+    }
+
+    private String extractRdn(X500Name name, ASN1ObjectIdentifier oid) {
+        RDN[] rdns = name.getRDNs(oid);
+        if (rdns.length == 0) return null;
+        return IETFUtils.valueToString(rdns[0].getFirst().getValue());
     }
 }

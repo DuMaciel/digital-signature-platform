@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Assinar Documento</title>
+    <link th:href="@{/css/style.css}" rel="stylesheet">
+    <th:block th:replace="~{pdf/signature-stamp :: stampStyles}"></th:block>
+    <script th:src="@{/js/pdf.min.js}"></script>
+</head>
+<body>
+    <div class="header">
+        <h1>Assinar Documento</h1>
+        <div class="user-info" th:if="${session.loggedUser}">
+            <span>Olá, <strong th:text="${session.userName}">Usuário</strong>!</span>
+            <a th:href="@{/documents}" class="home-btn">Meus Documentos</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div th:if="${error}" class="alert alert-error">
+            <p th:text="${error}"></p>
+        </div>
+
+        <p>Arraste o carimbo de assinatura para a posição desejada no documento e clique em "Assinar".</p>
+
+        <!-- Sign Form -->
+        <form th:action="@{/sign/execute}" method="post" id="signForm">
+            <input type="hidden" name="token" th:value="${token}" />
+            <input type="hidden" name="stampX" id="stampX" value="40" />
+            <input type="hidden" name="stampYFromBottom" id="stampYFromBottom" value="40" />
+            <input type="hidden" name="pageNumber" id="pageNumber" value="1" />
+            <div style="margin-bottom: 15px; display: flex; gap: 10px;">
+                <button type="submit">Assinar Documento</button>
+            </div>
+        </form>
+
+        <!-- Reject Form -->
+        <form th:action="@{/sign/reject}" method="post" style="margin-bottom: 20px;">
+            <input type="hidden" name="token" th:value="${token}" />
+            <details>
+                <summary style="cursor: pointer; color: #e53e3e;">Recusar Assinatura</summary>
+                <div style="margin-top: 10px;">
+                    <div class="form-field">
+                        <label>Motivo (opcional):</label>
+                        <textarea name="reason" rows="2" placeholder="Informe o motivo da recusa..."></textarea>
+                    </div>
+                    <button type="submit" class="button-danger"
+                            onclick="return confirm('Tem certeza que deseja recusar a assinatura?');">
+                        Confirmar Recusa
+                    </button>
+                </div>
+            </details>
+        </form>
+
+        <div id="pdfContainer" class="pdf-preview-wrapper">
+            <canvas id="pdfCanvas"></canvas>
+            <div th:replace="~{pdf/signature-stamp :: stamp('signatureOverlay', ${userName}, ${userEmail}, ${cpfMasked}, ${signDateTime}, ${documentHash}, '/images/utfpr_logo.png', 'signature-overlay--interactive', 250, 110, ${validatorURL})}"></div>
+        </div>
+
+        <div class="page-controls" id="pageControls" hidden>
+            <button type="button" class="page-nav" id="prevPageBtn">&lt;</button>
+            <span id="pageInfo">1 / 1</span>
+            <button type="button" class="page-nav" id="nextPageBtn">&gt;</button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const form = document.getElementById('signForm');
+            const overlay = document.getElementById('signatureOverlay');
+            const canvas = document.getElementById('pdfCanvas');
+            const hiddenX = document.getElementById('stampX');
+            const hiddenYFromBottom = document.getElementById('stampYFromBottom');
+            const hiddenPage = document.getElementById('pageNumber');
+            const stampWidth = parseFloat(overlay.dataset.stampWidth || '250');
+            const stampHeight = parseFloat(overlay.dataset.stampHeight || '110');
+            const DEFAULT_SCALE = 1.5;
+
+            let pdfDocument = null;
+            let currentPage = 1;
+            let pageViewport = null;
+            let isDragging = false;
+            let dragOffsetX = 0;
+            let dragOffsetY = 0;
+
+            pdfjsLib.GlobalWorkerOptions.workerSrc = '';
+
+            const pdfUrl = '/sign/preview/pdf?token=' + document.querySelector('[name="token"]').value;
+            pdfjsLib.getDocument(pdfUrl).promise.then(function(pdf) {
+                pdfDocument = pdf;
+                document.getElementById('pageControls').hidden = false;
+                renderPage(currentPage);
+            });
+
+            function renderPage(num) {
+                pdfDocument.getPage(num).then(function(page) {
+                    pageViewport = page.getViewport({ scale: DEFAULT_SCALE });
+                    canvas.width = pageViewport.width;
+                    canvas.height = pageViewport.height;
+
+                    var context = canvas.getContext('2d');
+                    page.render({ canvasContext: context, viewport: pageViewport });
+
+                    document.getElementById('pageInfo').textContent = num + ' / ' + pdfDocument.numPages;
+
+                    var scale = pageViewport.width / (pageViewport.width / DEFAULT_SCALE);
+                    overlay.style.width = (stampWidth * DEFAULT_SCALE) + 'px';
+                    overlay.style.height = (stampHeight * DEFAULT_SCALE) + 'px';
+                    overlay.style.position = 'absolute';
+                    overlay.style.cursor = 'grab';
+                    overlay.style.border = '2px dashed #1976d2';
+                    overlay.style.background = 'rgba(255,255,255,0.9)';
+
+                    if (!overlay.style.left || overlay.style.left === '0px') {
+                        overlay.style.left = '40px';
+                        overlay.style.top = (canvas.height - stampHeight * DEFAULT_SCALE - 40) + 'px';
+                    }
+
+                    updateHiddenFields();
+                });
+            }
+
+            overlay.addEventListener('mousedown', function(e) {
+                isDragging = true;
+                dragOffsetX = e.clientX - overlay.getBoundingClientRect().left;
+                dragOffsetY = e.clientY - overlay.getBoundingClientRect().top;
+                overlay.style.cursor = 'grabbing';
+                e.preventDefault();
+            });
+
+            document.addEventListener('mousemove', function(e) {
+                if (!isDragging) return;
+                var container = document.getElementById('pdfContainer');
+                var rect = container.getBoundingClientRect();
+                var x = e.clientX - rect.left - dragOffsetX;
+                var y = e.clientY - rect.top - dragOffsetY;
+                x = Math.max(0, Math.min(x, canvas.width - overlay.offsetWidth));
+                y = Math.max(0, Math.min(y, canvas.height - overlay.offsetHeight));
+                overlay.style.left = x + 'px';
+                overlay.style.top = y + 'px';
+                updateHiddenFields();
+            });
+
+            document.addEventListener('mouseup', function() {
+                if (isDragging) {
+                    isDragging = false;
+                    overlay.style.cursor = 'grab';
+                    updateHiddenFields();
+                }
+            });
+
+            function updateHiddenFields() {
+                if (!pageViewport) return;
+                var overlayLeft = parseFloat(overlay.style.left) || 0;
+                var overlayTop = parseFloat(overlay.style.top) || 0;
+                var pdfX = overlayLeft / DEFAULT_SCALE;
+                var pdfYFromTop = overlayTop / DEFAULT_SCALE;
+                var pageHeightPdf = pageViewport.height / DEFAULT_SCALE;
+                var overlayHeightPdf = stampHeight;
+                var pdfYFromBottom = pageHeightPdf - pdfYFromTop - overlayHeightPdf;
+                hiddenX.value = pdfX.toFixed(2);
+                hiddenYFromBottom.value = pdfYFromBottom.toFixed(2);
+                hiddenPage.value = currentPage;
+            }
+
+            document.getElementById('prevPageBtn').addEventListener('click', function() {
+                if (currentPage > 1) { currentPage--; renderPage(currentPage); }
+            });
+            document.getElementById('nextPageBtn').addEventListener('click', function() {
+                if (pdfDocument && currentPage < pdfDocument.numPages) { currentPage++; renderPage(currentPage); }
+            });
+        })();
+    </script>
+</body>
+</html>

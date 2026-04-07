@@ -8,22 +8,16 @@
 <body>
 	<div class="form-container">
 		<h1>Cadastro de Usuário</h1>
-		
+
 		<!-- Error Message -->
 		<div th:if="${error}" class="alert alert-error">
 			<p th:text="${error}"></p>
 		</div>
-		
+
 		<form th:action="@{/register}" th:object="${registrationDTO}" method="post">
 			<div class="form-field">
-				<label for="name">Nome:</label> 
-				<input type="text" id="name" th:field="*{name}" 
-					placeholder="Nome completo" required>
-				<span th:if="${#fields.hasErrors('name')}" th:errors="*{name}" class="error-message"></span>
-			</div>
-			<div class="form-field">
-				<label for="email">Email:</label> 
-				<input type="email" id="email" th:field="*{email}" 
+				<label for="email">Email:</label>
+				<input type="email" id="email" th:field="*{email}"
 					placeholder="seu@email.com" required>
 				<span th:if="${#fields.hasErrors('email')}" th:errors="*{email}" class="error-message"></span>
 			</div>
@@ -36,7 +30,7 @@
 		</p>
 		<p class="help-text">
 			<small>
-				Após o cadastro, você receberá um email para verificar sua conta e definir sua senha.
+				Você receberá um email com um link para verificar sua conta.
 			</small>
 		</p>
 	</div>

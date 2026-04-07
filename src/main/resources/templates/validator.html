@@ -35,15 +35,47 @@
         <div th:if="${result != null}">
 
             <div th:if="${result.signedByUs}" class="validation-result valid-org">
-                <span class="status-icon">✅</span>
+                <span class="status-icon">&#x2705;</span>
                 <h3>Documento Autêntico</h3>
-                <p>Este documento possui uma assinatura digital válida emitida pela nossa organização.</p>
+                <p>Este documento possui assinatura(s) digital(is) válida(s) emitida(s) pela nossa organização.</p>
             </div>
 
             <div th:if="${!result.signedByUs}" class="validation-result invalid">
-                <span class="status-icon">❌</span>
+                <span class="status-icon">&#x274C;</span>
                 <h3>Nenhuma Assinatura Válida</h3>
                 <p>Não foi possível identificar nenhuma assinatura digital válida neste documento.</p>
+            </div>
+
+            <!-- Signature details -->
+            <div th:if="${result.signatures != null && !result.signatures.isEmpty()}" class="profile-section" style="margin-top: 20px;">
+                <h3>Detalhes das Assinaturas</h3>
+                <div th:each="sig : ${result.signatures}" class="profile-info" style="margin-bottom: 15px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                    <div class="info-item" th:if="${sig.signerName}">
+                        <label>Assinante:</label>
+                        <span th:text="${sig.signerName}">Nome</span>
+                    </div>
+                    <div class="info-item" th:if="${sig.signerCpf}">
+                        <label>CPF:</label>
+                        <span th:text="${sig.signerCpf}">***.000.000-00</span>
+                    </div>
+                    <div class="info-item" th:if="${sig.signerEmail}">
+                        <label>Email:</label>
+                        <span th:text="${sig.signerEmail}">email@example.com</span>
+                    </div>
+                    <div class="info-item" th:if="${sig.signedAt}">
+                        <label>Data da assinatura:</label>
+                        <span th:text="${sig.signedAt}">01/01/2026 12:00:00</span>
+                    </div>
+                    <div class="info-item" th:if="${sig.signatureReason}">
+                        <label>Motivo:</label>
+                        <span th:text="${sig.signatureReason}">Assinatura eletrônica avançada</span>
+                    </div>
+                    <div class="info-item">
+                        <label>Status:</label>
+                        <span th:if="${sig.valid}" style="color: #38a169; font-weight: bold;">Válida</span>
+                        <span th:unless="${sig.valid}" style="color: #e53e3e; font-weight: bold;">Inválida</span>
+                    </div>
+                </div>
             </div>
 
         </div>

@@ -28,4 +28,8 @@ public interface UserRepository extends MongoRepository<User, String> {
      * @return Optional containing the user if found, empty otherwise
      */
     Optional<User> findByEmailVerificationToken(String token);
+
+    Optional<User> findByCpf(String cpf);
+
+    Optional<User> findByPasswordResetToken(String token);
 }

@@ -11,13 +11,24 @@ import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x500.X500NameBuilder;
+import org.bouncycastle.asn1.x500.style.BCStyle;
+import org.bouncycastle.asn1.x509.ExtendedKeyUsage;
+import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.asn1.x509.GeneralName;
+import org.bouncycastle.asn1.x509.GeneralNames;
+import org.bouncycastle.asn1.x509.KeyPurposeId;
+import org.bouncycastle.asn1.x509.KeyUsage;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.X509v3CertificateBuilder;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cert.jcajce.JcaX509ExtensionUtils;
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.operator.ContentSigner;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
+
+import br.edu.utfpr.td.tsi.projeto_assinador.dto.SignerIdentityDTO;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.beans.factory.annotation.Value;
@@ -64,7 +75,7 @@ public class SignatureService {
 
     public static final class SignaturePlacement {
         public static final float DEFAULT_WIDTH = 250f;
-        public static final float DEFAULT_HEIGHT = 80f;
+        public static final float DEFAULT_HEIGHT = 110f;
 
         private final int pageIndex;
         private final double x;
@@ -117,7 +128,7 @@ public class SignatureService {
     @Value("${certificate.location}")
     private String certificateLocation;
 
-    private DerivedCredential generateDerivedCertificate(String commonName) throws Exception {
+    private DerivedCredential generateDerivedCertificate(SignerIdentityDTO signerIdentity) throws Exception {
         KeyStore keyStore = KeyStore.getInstance("PKCS12");
         try (InputStream certStream = new FileInputStream(certificatePath)) {
             keyStore.load(certStream, certificatePassword.toCharArray());
@@ -137,7 +148,14 @@ public class SignatureService {
         Date notAfter = cal.getTime();
 
         X500Name issuer = new X500Name(caCert.getSubjectX500Principal().getName());
-        X500Name subject = new X500Name("CN=" + commonName);
+
+        // Build X500Name with signer identity (ICP-Brasil compatible)
+        X500NameBuilder subjectBuilder = new X500NameBuilder(BCStyle.INSTANCE);
+        subjectBuilder.addRDN(BCStyle.CN, signerIdentity.getFullName());
+        subjectBuilder.addRDN(BCStyle.SERIALNUMBER, signerIdentity.getCpf());
+        subjectBuilder.addRDN(BCStyle.E, signerIdentity.getEmail());
+        subjectBuilder.addRDN(BCStyle.C, "BR");
+        X500Name subject = subjectBuilder.build();
 
         BigInteger serial = new BigInteger(64, new SecureRandom());
         X509v3CertificateBuilder certBuilder = new JcaX509v3CertificateBuilder(
@@ -147,6 +165,19 @@ public class SignatureService {
                 notAfter,
                 subject,
                 derivedKeyPair.getPublic());
+
+        // Add X.509 extensions for advanced electronic signature
+        JcaX509ExtensionUtils extUtils = new JcaX509ExtensionUtils();
+        certBuilder.addExtension(Extension.subjectKeyIdentifier, false,
+                extUtils.createSubjectKeyIdentifier(derivedKeyPair.getPublic()));
+        certBuilder.addExtension(Extension.authorityKeyIdentifier, false,
+                extUtils.createAuthorityKeyIdentifier(caCert));
+        certBuilder.addExtension(Extension.keyUsage, true,
+                new KeyUsage(KeyUsage.digitalSignature | KeyUsage.nonRepudiation));
+        certBuilder.addExtension(Extension.extendedKeyUsage, false,
+                new ExtendedKeyUsage(KeyPurposeId.id_kp_emailProtection));
+        certBuilder.addExtension(Extension.subjectAlternativeName, false,
+                new GeneralNames(new GeneralName(GeneralName.rfc822Name, signerIdentity.getEmail())));
 
         PrivateKey caPrivateKey = (PrivateKey) keyStore.getKey(alias, certificatePassword.toCharArray());
         ContentSigner signer = new JcaContentSignerBuilder("SHA256withRSA").build(caPrivateKey);
@@ -158,12 +189,22 @@ public class SignatureService {
         return new DerivedCredential(derivedCert, derivedKeyPair.getPrivate());
     }
 
-    public void signPDF(byte[] originalPdfBytes, OutputStream output, String userName, String userEmail,
+    public void signPDF(byte[] originalPdfBytes, OutputStream output, SignerIdentityDTO signerIdentity,
             SignaturePlacement placement) throws Exception {
         SignaturePlacement effectivePlacement = placement != null ? placement : SignaturePlacement.defaultPlacement();
+
+        // Compute document hash for the visual stamp
+        java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+        byte[] hash = digest.digest(originalPdfBytes);
+        StringBuilder hexHash = new StringBuilder();
+        for (int i = 0; i < Math.min(8, hash.length); i++) {
+            hexHash.append(String.format("%02x", hash[i]));
+        }
+        String documentHashPreview = hexHash.toString();
+
         byte[] stampedPdfBytes;
         try (PDDocument workingDocument = PDDocument.load(originalPdfBytes)) {
-            addVisualSignature(workingDocument, userName, userEmail, effectivePlacement);
+            addVisualSignature(workingDocument, signerIdentity, effectivePlacement, documentHashPreview);
             try (ByteArrayOutputStream stampedOut = new ByteArrayOutputStream()) {
                 workingDocument.save(stampedOut);
                 stampedPdfBytes = stampedOut.toByteArray();
@@ -178,7 +219,7 @@ public class SignatureService {
 
             dumpDocumentSnapshot(stampedPdfBytes, "target/stamp-before-sign.pdf");
 
-            DerivedCredential credential = generateDerivedCertificate(certificateCommonName);
+            DerivedCredential credential = generateDerivedCertificate(signerIdentity);
 
             KeyStore ks = KeyStore.getInstance("PKCS12");
             try (InputStream certStream = new FileInputStream(certificatePath)) {
@@ -197,9 +238,10 @@ public class SignatureService {
                 PDSignature signature = new PDSignature();
                 signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
                 signature.setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED);
-                signature.setName(userName);
-                signature.setContactInfo(userEmail);
+                signature.setName(signerIdentity.getFullName());
+                signature.setContactInfo(signerIdentity.getEmail());
                 signature.setLocation(certificateLocation);
+                signature.setReason("Assinatura eletrônica avançada - Lei 14.063/2020");
                 signature.setSignDate(Calendar.getInstance());
 
                 SignatureServiceImpl signatureImpl = new SignatureServiceImpl(credential.privateKey, newChain);
@@ -237,8 +279,8 @@ public class SignatureService {
         }
     }
 
-    private void addVisualSignature(PDDocument document, String signerName, String signerEmail,
-            SignaturePlacement placement) throws IOException {
+    private void addVisualSignature(PDDocument document, SignerIdentityDTO signerIdentity,
+            SignaturePlacement placement, String documentHashPreview) throws IOException {
         int numberOfPages = document.getNumberOfPages();
         if (numberOfPages == 0) {
             throw new IOException("Documento PDF sem páginas.");
@@ -252,7 +294,7 @@ public class SignatureService {
         float pageWidth = targetPage.getMediaBox().getWidth();
         float pageHeight = targetPage.getMediaBox().getHeight();
 
-        StampRenderResult stampRenderResult = createStampForm(document, signerName, signerEmail);
+        StampRenderResult stampRenderResult = createStampForm(document, signerIdentity, documentHashPreview);
         if (stampRenderResult == null) {
             System.err.println("Não foi possível renderizar a estampa HTML; assinatura sem elemento visual.");
             return;
@@ -279,11 +321,11 @@ public class SignatureService {
         }
     }
 
-    private StampRenderResult createStampForm(PDDocument targetDocument, String signerName, String signerEmail)
-            throws IOException {
+    private StampRenderResult createStampForm(PDDocument targetDocument, SignerIdentityDTO signerIdentity,
+            String documentHashPreview) throws IOException {
         byte[] stampPdfBytes;
         try {
-            stampPdfBytes = renderStampPdf(signerName, signerEmail);
+            stampPdfBytes = renderStampPdf(signerIdentity, documentHashPreview);
         } catch (IOException e) {
             System.err.println("Falha ao gerar estampa HTML: " + e.getMessage());
             return null;
@@ -320,11 +362,15 @@ public class SignatureService {
         }
     }
 
-    private byte[] renderStampPdf(String signerName, String signerEmail) throws IOException {
+    private byte[] renderStampPdf(SignerIdentityDTO signerIdentity, String documentHashPreview) throws IOException {
         Context context = new Context();
         context.setVariable("elementId", null);
-        context.setVariable("userName", signerName);
-        context.setVariable("userEmail", signerEmail);
+        context.setVariable("userName", signerIdentity.getFullName());
+        context.setVariable("userEmail", signerIdentity.getEmail());
+        context.setVariable("cpfMasked", maskCpf(signerIdentity.getCpf()));
+        context.setVariable("signDateTime", java.time.format.DateTimeFormatter
+                .ofPattern("dd/MM/yyyy HH:mm:ss").format(java.time.LocalDateTime.now()));
+        context.setVariable("documentHash", documentHashPreview);
         String logoDataUri = loadLogoDataUri();
         String logoSrc = logoDataUri != null ? logoDataUri : resolveLogoFileUri();
         context.setVariable("logoSrc", logoSrc);
@@ -388,5 +434,10 @@ public class SignatureService {
             System.err.println("Não foi possível localizar o logo como arquivo: " + e.getMessage());
             return "/images/utfpr_logo.png";
         }
+    }
+
+    private String maskCpf(String cpf) {
+        if (cpf == null || cpf.length() != 11) return "***.***.***-**";
+        return "***." + cpf.substring(3, 6) + "." + cpf.substring(6, 9) + "-" + cpf.substring(9);
     }
 }

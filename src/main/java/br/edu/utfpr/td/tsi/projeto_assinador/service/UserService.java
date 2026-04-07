@@ -49,6 +49,18 @@ public interface UserService {
     UserResponseDTO setPasswordAndVerifyEmail(String token, String password);
 
     /**
+     * Complete email verification with CNH identity data and password.
+     * Sets name, CPF, and password on the user, then marks email as verified.
+     *
+     * @param token the verification token
+     * @param name the user's full name (extracted from CNH)
+     * @param cpf the user's CPF (extracted from CNH)
+     * @param password the password to set
+     * @return the updated user as a response DTO
+     */
+    UserResponseDTO completeVerificationWithCnh(String token, String name, String cpf, String password);
+
+    /**
      * Generate 2FA secret for a user.
      * 
      * @param userId the user ID
@@ -80,13 +92,23 @@ public interface UserService {
 
     /**
      * Update user profile name.
-     * 
+     *
      * @param userId the user ID
      * @param name the new name
      * @return the updated user as a response DTO
      * @throws br.edu.utfpr.td.tsi.projeto_assinador.exception.UserNotFoundException if user is not found
      */
     UserResponseDTO updateUserName(String userId, String name);
+
+    /**
+     * Update user profile (name, organization, job title, city, state).
+     * CPF is immutable and cannot be changed through this method.
+     *
+     * @param userId the user ID
+     * @param profileUpdateDTO the profile data to update
+     * @return the updated user as a response DTO
+     */
+    UserResponseDTO updateProfile(String userId, br.edu.utfpr.td.tsi.projeto_assinador.dto.ProfileUpdateDTO profileUpdateDTO);
 
     /**
      * Disable 2FA for a user.
@@ -114,4 +136,8 @@ public interface UserService {
      * @throws br.edu.utfpr.td.tsi.projeto_assinador.exception.UserNotFoundException if user is not found
      */
     UserResponseDTO getUserById(String userId);
+
+    void requestPasswordReset(String email);
+
+    void resetPassword(String token, String newPassword);
 }

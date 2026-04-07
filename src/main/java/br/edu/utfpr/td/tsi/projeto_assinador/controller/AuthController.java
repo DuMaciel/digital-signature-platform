@@ -13,27 +13,27 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.TwoFactorSetupDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.TwoFactorValidationDTO;
-import br.edu.utfpr.td.tsi.projeto_assinador.dto.PasswordSetupDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.UserLoginDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.UserRegistrationDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.UserResponseDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.model.User;
 import br.edu.utfpr.td.tsi.projeto_assinador.repository.UserRepository;
+import br.edu.utfpr.td.tsi.projeto_assinador.service.CnhValidationService;
 import br.edu.utfpr.td.tsi.projeto_assinador.service.UserService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.multipart.MultipartFile;
 
-/**
- * Controller for user authentication (login and registration).
- * Handles user-facing pages with Thymeleaf templates.
- */
+@Slf4j
 @Controller
 @RequiredArgsConstructor
 public class AuthController {
 
 	private final UserService userService;
 	private final UserRepository userRepository;
+	private final CnhValidationService cnhValidationService;
 
 	private static final String REDIRECT_LOGIN = "redirect:/login";
 	private static final String REDIRECT_HOME = "redirect:/";
@@ -80,7 +80,7 @@ public class AuthController {
 			session.setAttribute("show2FAModal", true);
 		}
 
-		return REDIRECT_HOME;
+		return resolvePostLoginRedirect(session);
 	}
 
 	@GetMapping("/register")
@@ -99,14 +99,80 @@ public class AuthController {
 			Model model) {
 
 		if (bindingResult.hasErrors()) {
-			model.addAttribute("error", "Por favor, corrija os erros no formulário");
+			model.addAttribute("error", "Por favor, informe um email válido");
 			return "auth/register";
 		}
 
-		userService.registerUser(registrationDTO);
+		try {
+			userService.registerUser(registrationDTO);
+		} catch (Exception e) {
+			// Log but don't reveal to user
+			log.warn("Erro no registro (não exposto ao usuário): {}", e.getMessage());
+		}
+
+		// Always same message - prevents email enumeration
 		redirectAttributes.addFlashAttribute("success",
-				"Cadastro realizado! Verifique seu email para confirmar sua conta e definir sua senha.");
+				"Se este email não estiver cadastrado, você receberá um link de verificação em breve.");
 		return REDIRECT_LOGIN;
+	}
+
+	@GetMapping("/forgot-password")
+	public String showForgotPasswordPage() {
+		return "auth/forgot-password";
+	}
+
+	@PostMapping("/forgot-password")
+	public String requestPasswordReset(
+			@RequestParam("email") String email,
+			RedirectAttributes redirectAttributes) {
+
+		try {
+			userService.requestPasswordReset(email);
+		} catch (Exception e) {
+			log.warn("Erro no reset de senha (não exposto ao usuário): {}", e.getMessage());
+		}
+
+		// Always same message - prevents email enumeration
+		redirectAttributes.addFlashAttribute("success",
+				"Se este email estiver cadastrado, você receberá um link para redefinir sua senha.");
+		return REDIRECT_LOGIN;
+	}
+
+	@GetMapping("/reset-password")
+	public String showResetPasswordPage(@RequestParam("token") String token, Model model) {
+		model.addAttribute("token", token);
+		return "auth/reset-password";
+	}
+
+	@PostMapping("/reset-password")
+	public String resetPassword(
+			@RequestParam("token") String token,
+			@RequestParam("password") String password,
+			@RequestParam("confirmPassword") String confirmPassword,
+			Model model,
+			RedirectAttributes redirectAttributes) {
+
+		if (password == null || password.length() < 8) {
+			model.addAttribute("token", token);
+			model.addAttribute("error", "A senha deve ter no mínimo 8 caracteres");
+			return "auth/reset-password";
+		}
+
+		if (!password.equals(confirmPassword)) {
+			model.addAttribute("token", token);
+			model.addAttribute("error", "As senhas não coincidem");
+			return "auth/reset-password";
+		}
+
+		try {
+			userService.resetPassword(token, password);
+			redirectAttributes.addFlashAttribute("success", "Senha redefinida com sucesso! Faça login.");
+			return REDIRECT_LOGIN;
+		} catch (Exception e) {
+			model.addAttribute("token", token);
+			model.addAttribute("error", e.getMessage());
+			return "auth/reset-password";
+		}
 	}
 
 	@GetMapping("/logout")
@@ -126,38 +192,46 @@ public class AuthController {
 	@PostMapping("/verify-email")
 	public String setPasswordAndVerify(
 			@RequestParam("token") String token,
-			@Valid @ModelAttribute("passwordSetupDTO") PasswordSetupDTO passwordSetupDTO,
-			BindingResult bindingResult,
+			@RequestParam("cnhPdf") MultipartFile cnhPdf,
+			@RequestParam("password") String password,
+			@RequestParam("confirmPassword") String confirmPassword,
 			HttpSession session,
 			Model model,
 			RedirectAttributes redirectAttributes) {
-		if (bindingResult.hasErrors()) {
-			if (populateVerifyEmailModel(token, model)) {
-				model.addAttribute("error", "Por favor, corrija os erros no formulário");
-			}
+
+		if (cnhPdf == null || cnhPdf.isEmpty()) {
+			populateVerifyEmailModel(token, model);
+			model.addAttribute("error", "O PDF da CNH é obrigatório");
 			return VERIFY_EMAIL_VIEW;
 		}
 
-		if (!passwordSetupDTO.getPassword().equals(passwordSetupDTO.getConfirmPassword())) {
-			if (populateVerifyEmailModel(token, model)) {
-				model.addAttribute("error", "As senhas não coincidem");
-			}
+		if (password == null || password.length() < 8) {
+			populateVerifyEmailModel(token, model);
+			model.addAttribute("error", "A senha deve ter no mínimo 8 caracteres");
+			return VERIFY_EMAIL_VIEW;
+		}
+
+		if (!password.equals(confirmPassword)) {
+			populateVerifyEmailModel(token, model);
+			model.addAttribute("error", "As senhas não coincidem");
 			return VERIFY_EMAIL_VIEW;
 		}
 
 		try {
-			UserResponseDTO user = userService.setPasswordAndVerifyEmail(token, passwordSetupDTO.getPassword());
+			CnhValidationService.CnhData cnhData = cnhValidationService.extractFromCnhPdf(cnhPdf.getBytes());
+
+			UserResponseDTO user = userService.completeVerificationWithCnh(
+					token, cnhData.name(), cnhData.cpf(), password);
+
 			setLoginSession(session, user);
 			session.setAttribute("show2FAModal", true);
 
 			redirectAttributes.addFlashAttribute("success",
-					"Email verificado com sucesso! Você está agora logado.");
+					"Conta verificada com sucesso! Bem-vindo(a), " + cnhData.name() + "!");
 			return REDIRECT_HOME;
 		} catch (Exception e) {
-			if (populateVerifyEmailModel(token, model)) {
-				model.addAttribute("passwordSetupDTO", new PasswordSetupDTO());
-				model.addAttribute("error", e.getMessage());
-			}
+			populateVerifyEmailModel(token, model);
+			model.addAttribute("error", e.getMessage());
 			return VERIFY_EMAIL_VIEW;
 		}
 	}
@@ -291,18 +365,12 @@ public class AuthController {
 		}
 
 		// Complete login: set full session
-		UserResponseDTO userDTO = UserResponseDTO.builder()
-				.id(user.getId())
-				.name(user.getName())
-				.email(user.getEmail())
-				.createdAt(user.getCreatedAt())
-				.updatedAt(user.getUpdatedAt())
-				.build();
+		UserResponseDTO userDTO = userService.getUserById(user.getId());
 
 		session.removeAttribute("tempUserId");
 		setLoginSession(session, userDTO);
 
-		return REDIRECT_HOME;
+		return resolvePostLoginRedirect(session);
 	}
 
 	private boolean populateVerifyEmailModel(String token, Model model) {
@@ -310,15 +378,8 @@ public class AuthController {
 			UserResponseDTO user = userService.verifyEmailToken(token);
 			model.addAttribute("token", token);
 			model.addAttribute("userEmail", user.getEmail());
-			model.addAttribute("userName", user.getName());
-			if (!model.containsAttribute("passwordSetupDTO")) {
-				model.addAttribute("passwordSetupDTO", new PasswordSetupDTO());
-			}
-			System.out.println("model populated for verify email with user: " + model);
 			return true;
 		} catch (Exception e) {
-			System.out.println("Error populating verify email model: " + e.getMessage());
-			model.addAttribute("success", false);
 			model.addAttribute("error", e.getMessage());
 			return false;
 		}
@@ -329,6 +390,18 @@ public class AuthController {
 		session.setAttribute("userId", user.getId());
 		session.setAttribute("userName", user.getName());
 		session.setAttribute("userEmail", user.getEmail());
+		// Store raw CPF from entity for certificate generation
+		userRepository.findById(user.getId()).ifPresent(entity ->
+			session.setAttribute("userCpf", entity.getCpf()));
+	}
+
+	private String resolvePostLoginRedirect(HttpSession session) {
+		String redirect = (String) session.getAttribute("redirectAfterLogin");
+		if (redirect != null) {
+			session.removeAttribute("redirectAfterLogin");
+			return "redirect:" + redirect;
+		}
+		return REDIRECT_HOME;
 	}
 
 	private User resolveLoggedUser(HttpSession session, RedirectAttributes redirectAttributes, String message) {

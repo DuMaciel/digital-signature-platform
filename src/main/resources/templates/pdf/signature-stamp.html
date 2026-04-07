@@ -6,7 +6,7 @@
     <meta charset="UTF-8" />
     <style th:fragment="stampStyles">
         @page {
-            size: 250pt 80pt;
+            size: 250pt 110pt;
             margin: 0;
         }
 
@@ -70,18 +70,20 @@
 </head>
 
 <body>
-    <div th:fragment="stamp(elementId, userName, userEmail, logoSrc, extraClasses, stampWidth, stampHeight, validatorURL)"
+    <div th:fragment="stamp(elementId, userName, userEmail, cpfMasked, signDateTime, documentHash, logoSrc, extraClasses, stampWidth, stampHeight, validatorURL)"
         th:id="${elementId} ?: 'signatureOverlay'"
         th:class="${'signature-overlay signature-overlay--rendered' + (extraClasses != null ? ' ' + extraClasses : '')}"
-        th:attr="data-stamp-width=${stampWidth} ?: 250, data-stamp-height=${stampHeight} ?: 80">
+        th:attr="data-stamp-width=${stampWidth} ?: 250, data-stamp-height=${stampHeight} ?: 110">
         <div class="signature-overlay-logo">
             <img th:src="${logoSrc}" alt="Logo" />
         </div>
         <div class="signature-overlay-text">
             <div class="signature-overlay-label">Assinado digitalmente por:</div>
             <div class="signature-overlay-name" th:text="${userName} ?: 'Nome do usuário'">Nome do usuário</div>
+            <div class="signature-overlay-email" th:if="${cpfMasked}" th:text="'CPF: ' + ${cpfMasked} + ' | ' + ${signDateTime}">CPF: ***.000.000-00 | 01/01/2026 12:00:00</div>
             <div class="signature-overlay-email" th:text="${userEmail} ?: 'email@dominio.com'">email@dominio.com</div>
-            <div class="signature-overlay-label" th:text="${validatorURL} ? 'Validação disponivel em: ' + ${validatorURL} : ''">Validação disponivel em: /validator</div>
+            <div class="signature-overlay-email" th:if="${documentHash}" th:text="'Hash: ' + ${documentHash}">Hash: abc123...</div>
+            <div class="signature-overlay-label" th:text="${validatorURL} ? 'Validação disponível em: ' + ${validatorURL} : ''">Validação disponível em: /validator</div>
         </div>
     </div>
 </body>

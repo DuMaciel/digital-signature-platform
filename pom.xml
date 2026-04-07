@@ -131,6 +131,13 @@
 			<version>1.0.10</version>
 		</dependency>
 
+		<!-- OCR for CNH PDF (image-based) -->
+		<dependency>
+			<groupId>net.sourceforge.tess4j</groupId>
+			<artifactId>tess4j</artifactId>
+			<version>5.8.0</version>
+		</dependency>
+
 		<dependency>
     		<groupId>org.projectlombok</groupId>
     		<artifactId>lombok</artifactId>

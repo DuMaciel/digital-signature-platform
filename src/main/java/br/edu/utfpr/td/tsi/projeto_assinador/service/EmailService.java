@@ -14,4 +14,23 @@ public interface EmailService {
      * @param verificationToken the verification token
      */
     void sendVerificationEmail(String toEmail, String userName, String verificationToken);
+
+    void sendSignatureInvitation(String toEmail, String signerName, String documentTitle,
+                                 String ownerName, String signingToken);
+
+    void sendSignatureReminder(String toEmail, String signerName, String documentTitle,
+                                String ownerName, String signingToken);
+
+    void sendDocumentCompleted(String toEmail, String recipientName, String documentTitle,
+                                String documentId);
+
+    void sendSignatureRejected(String ownerEmail, String ownerName, String documentTitle,
+                                String signerName, String rejectionReason);
+
+    void sendSignatureProgress(String ownerEmail, String ownerName, String documentTitle,
+                                int signedCount, int totalCount);
+
+    void sendAlreadyRegisteredNotice(String toEmail, String userName, String resetToken);
+
+    void sendPasswordResetEmail(String toEmail, String userName, String resetToken);
 }

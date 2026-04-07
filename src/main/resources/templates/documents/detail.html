@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="'Documento - ' + ${document.title}">Documento</title>
+    <link th:href="@{/css/style.css}" rel="stylesheet">
+</head>
+<body>
+    <div class="header">
+        <h1 th:text="${document.title}">documento.pdf</h1>
+        <div class="user-info" th:if="${session.loggedUser}">
+            <span>Olá, <strong th:text="${session.userName}">Usuário</strong>!</span>
+            <a th:href="@{/documents}" class="home-btn">Meus Documentos</a>
+            <a th:href="@{/logout}" class="logout-btn">Sair</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div th:if="${success}" class="alert alert-success">
+            <p th:text="${success}"></p>
+        </div>
+        <div th:if="${error}" class="alert alert-error">
+            <p th:text="${error}"></p>
+        </div>
+
+        <!-- Document Info -->
+        <div class="profile-section">
+            <h2>Informações do Documento</h2>
+            <div class="profile-info">
+                <div class="info-item">
+                    <label>Status:</label>
+                    <span th:switch="${document.status.name()}">
+                        <span th:case="'PENDING'" style="color: #d69e2e; font-weight: bold;">Pendente</span>
+                        <span th:case="'COMPLETED'" style="color: #38a169; font-weight: bold;">Concluído</span>
+                        <span th:case="'CANCELLED'" style="color: #e53e3e; font-weight: bold;">Cancelado</span>
+                        <span th:case="'EXPIRED'" style="color: #a0aec0; font-weight: bold;">Expirado</span>
+                    </span>
+                </div>
+                <div class="info-item">
+                    <label>Progresso:</label>
+                    <span th:text="${document.signedCount} + ' de ' + ${document.totalSigners} + ' assinatura(s)'">0 de 2</span>
+                </div>
+                <div class="info-item" th:if="${document.expiresAt}">
+                    <label>Expira em:</label>
+                    <span th:text="${#temporals.format(document.expiresAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</span>
+                </div>
+                <div class="info-item">
+                    <label>Criado em:</label>
+                    <span th:text="${#temporals.format(document.createdAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</span>
+                </div>
+            </div>
+
+            <!-- Progress bar -->
+            <div style="margin-top: 15px; background: #e2e8f0; border-radius: 8px; height: 20px; overflow: hidden;">
+                <div th:style="'width: ' + (${document.totalSigners > 0 ? (document.signedCount * 100 / document.totalSigners) : 0}) + '%; background: #38a169; height: 100%; transition: width 0.3s;'"></div>
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="profile-section" style="display: flex; gap: 15px; flex-wrap: wrap;">
+            <a th:href="@{/documents/{id}/download(id=${document.id})}" class="button-primary">Baixar PDF Atual</a>
+            <form th:if="${document.status.name() == 'PENDING'}" th:action="@{/documents/{id}/cancel(id=${document.id})}" method="post"
+                  onsubmit="return confirm('Tem certeza que deseja cancelar este documento?');" style="display: inline;">
+                <button type="submit" class="button-danger">Cancelar Documento</button>
+            </form>
+        </div>
+
+        <!-- Signers -->
+        <div class="profile-section" th:if="${document.requests != null}">
+            <h2>Assinantes</h2>
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="background: #f7fafc; text-align: left;">
+                        <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Nome</th>
+                        <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Email</th>
+                        <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Status</th>
+                        <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Assinado em</th>
+                        <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="req : ${document.requests}" style="border-bottom: 1px solid #e2e8f0;">
+                        <td style="padding: 10px;" th:text="${req.signerName}">Nome</td>
+                        <td style="padding: 10px;" th:text="${req.signerEmail}">email</td>
+                        <td style="padding: 10px;">
+                            <span th:switch="${req.status.name()}">
+                                <span th:case="'PENDING'" style="color: #d69e2e; font-weight: bold;">Pendente</span>
+                                <span th:case="'SIGNED'" style="color: #38a169; font-weight: bold;">Assinado</span>
+                                <span th:case="'REJECTED'" style="color: #e53e3e; font-weight: bold;" th:title="${req.rejectionReason}">Recusado</span>
+                                <span th:case="'EXPIRED'" style="color: #a0aec0;">Expirado</span>
+                            </span>
+                        </td>
+                        <td style="padding: 10px;" th:text="${req.signedAt != null ? #temporals.format(req.signedAt, 'dd/MM/yyyy HH:mm') : '-'}">-</td>
+                        <td style="padding: 10px;">
+                            <form th:if="${req.status.name() == 'PENDING'}"
+                                  th:action="@{/documents/{id}/remind/{reqId}(id=${document.id}, reqId=${req.id})}"
+                                  method="post" style="display: inline;">
+                                <button type="submit" style="padding: 4px 10px; font-size: 13px;">Lembrar</button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>
