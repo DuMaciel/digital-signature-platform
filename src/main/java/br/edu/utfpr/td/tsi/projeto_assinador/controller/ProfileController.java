@@ -15,7 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Controller
-@RequestMapping("/profile")
+@RequestMapping("/account")
 @RequiredArgsConstructor
 public class ProfileController {
 

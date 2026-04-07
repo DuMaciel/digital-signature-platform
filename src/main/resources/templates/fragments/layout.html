@@ -62,10 +62,10 @@ tailwind.config = {
                class="flex items-center gap-3 px-6 py-3 text-white/70 text-sm font-medium border-l-[3px] border-l-transparent transition-all hover:text-white hover:bg-dark-light no-underline">
                 <i class="ph ph-check-circle text-xl w-6 text-center"></i> Validar Assinatura
             </a>
-            <a th:href="@{/profile}"
-               th:classappend="${activeMenu == 'profile'} ? 'text-white bg-dark-light !border-l-primary' : ''"
+            <a th:href="@{/account}"
+               th:classappend="${activeMenu == 'account'} ? 'text-white bg-dark-light !border-l-primary' : ''"
                class="flex items-center gap-3 px-6 py-3 text-white/70 text-sm font-medium border-l-[3px] border-l-transparent transition-all hover:text-white hover:bg-dark-light no-underline">
-                <i class="ph ph-user text-xl w-6 text-center"></i> Perfil
+                <i class="ph ph-user-circle text-xl w-6 text-center"></i> Minha Conta
             </a>
         </div>
 

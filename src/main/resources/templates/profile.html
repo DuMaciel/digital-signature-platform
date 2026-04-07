@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Meu Perfil</title>
+    <title>Minha Conta</title>
 </head>
-<th:block th:replace="~{fragments/layout :: page('Perfil', 'profile', ~{::pageContent})}">
+<th:block th:replace="~{fragments/layout :: page('Minha Conta', 'account', ~{::pageContent})}">
 <div th:fragment="pageContent">
 
-    <div th:replace="~{fragments/ui :: pageTitle('Meu Perfil')}"></div>
+    <div th:replace="~{fragments/ui :: pageTitle('Minha Conta')}"></div>
 
     <div th:replace="~{fragments/ui :: alert('success', ${success})}"></div>
     <div th:replace="~{fragments/ui :: alert('error', ${error})}"></div>

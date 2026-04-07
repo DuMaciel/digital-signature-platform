@@ -37,7 +37,7 @@ public class AuthController {
 
 	private static final String REDIRECT_LOGIN = "redirect:/login";
 	private static final String REDIRECT_HOME = "redirect:/";
-	private static final String REDIRECT_PROFILE = "redirect:/profile";
+	private static final String REDIRECT_PROFILE = "redirect:/account";
 	private static final String VERIFY_EMAIL_VIEW = "auth/verify-email";
 	private static final String SETUP_2FA_VIEW = "auth/setup-2fa";
 	private static final String VALIDATE_2FA_VIEW = "auth/validate-2fa";
@@ -276,7 +276,7 @@ public class AuthController {
 			session.removeAttribute("show2FAModal");
 
 			redirectAttributes.addFlashAttribute("success", "Autenticação de dois fatores configurada com sucesso!");
-			return REDIRECT_HOME;
+			return REDIRECT_PROFILE;
 		} catch (Exception e) {
 			model.addAttribute("error", e.getMessage());
 			return renderSetup2faForm(user, model);
