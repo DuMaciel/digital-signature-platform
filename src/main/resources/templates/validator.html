@@ -1,89 +1,62 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-
 <head>
-    <meta charset="UTF-8" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Validador de Assinaturas</title>
-    <link th:href="@{/css/style.css}" rel="stylesheet">
 </head>
+<th:block th:replace="~{fragments/public-layout :: page('Validador', ~{::pageContent})}">
+<div th:fragment="pageContent">
 
-<body>
-    <div class="header">
-        <h1>Validador de Assinaturas PDF</h1>
-        <div class="user-info" th:if="${session.loggedUser}">
-            <span>Bem-vindo(a), <strong th:text="${session.userName}">Usuário</strong>!</span>
-            <a th:href="@{/}" class="home-btn">Assinador</a>
-            <a th:href="@{/profile}" class="profile-btn">Perfil</a>
-            <a th:href="@{/logout}" class="logout-btn">Sair</a>
-        </div>
-        <div th:unless="${session.loggedUser}">
-            <a th:href="@{/login}" class="login-btn">Fazer Login</a>
-        </div>
-    </div>
+    <h1 class="text-2xl font-bold mb-6">Validador de Assinaturas PDF</h1>
 
-    <div class="container">
+    <div class="card">
         <form method="POST" enctype="multipart/form-data" th:action="@{/validate-document}">
             <div class="form-field">
-                <label for="arquivo">Selecione o PDF para validar:</label>
-                <input type="file" id="arquivo" name="arquivo" accept="application/pdf" required />
+                <label for="arquivo" class="form-label">Selecione o PDF para validar:</label>
+                <input type="file" id="arquivo" name="arquivo" accept="application/pdf" required class="form-file" />
             </div>
-            <div>
-                <button type="submit">Verificar Assinaturas</button>
-            </div>
+            <button type="submit" class="btn btn-primary btn-full">Verificar Assinaturas</button>
         </form>
 
         <div th:if="${result != null}">
 
-            <div th:if="${result.signedByUs}" class="validation-result valid-org">
-                <span class="status-icon">&#x2705;</span>
-                <h3>Documento Autêntico</h3>
-                <p>Este documento possui assinatura(s) digital(is) válida(s) emitida(s) pela nossa organização.</p>
+            <div th:if="${result.signedByUs}" class="validation-result valid">
+                <span class="text-2xl text-green-500"><i class="ph ph-check-circle"></i></span>
+                <h3 class="text-lg font-semibold mt-2">Documento Autentico</h3>
+                <p class="text-sm mt-1">Este documento possui assinatura(s) digital(is) valida(s) emitida(s) pela nossa organizacao.</p>
             </div>
 
             <div th:if="${!result.signedByUs}" class="validation-result invalid">
-                <span class="status-icon">&#x274C;</span>
-                <h3>Nenhuma Assinatura Válida</h3>
-                <p>Não foi possível identificar nenhuma assinatura digital válida neste documento.</p>
+                <span class="text-2xl text-red-500"><i class="ph ph-x-circle"></i></span>
+                <h3 class="text-lg font-semibold mt-2">Nenhuma Assinatura Valida</h3>
+                <p class="text-sm mt-1">Nao foi possivel identificar nenhuma assinatura digital valida neste documento.</p>
             </div>
 
             <!-- Signature details -->
-            <div th:if="${result.signatures != null && !result.signatures.isEmpty()}" class="profile-section" style="margin-top: 20px;">
-                <h3>Detalhes das Assinaturas</h3>
-                <div th:each="sig : ${result.signatures}" class="profile-info" style="margin-bottom: 15px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 8px;">
-                    <div class="info-item" th:if="${sig.signerName}">
-                        <label>Assinante:</label>
-                        <span th:text="${sig.signerName}">Nome</span>
-                    </div>
-                    <div class="info-item" th:if="${sig.signerCpf}">
-                        <label>CPF:</label>
-                        <span th:text="${sig.signerCpf}">***.000.000-00</span>
-                    </div>
-                    <div class="info-item" th:if="${sig.signerEmail}">
-                        <label>Email:</label>
-                        <span th:text="${sig.signerEmail}">email@example.com</span>
-                    </div>
-                    <div class="info-item" th:if="${sig.signedAt}">
-                        <label>Data da assinatura:</label>
-                        <span th:text="${sig.signedAt}">01/01/2026 12:00:00</span>
-                    </div>
-                    <div class="info-item" th:if="${sig.signatureReason}">
-                        <label>Motivo:</label>
-                        <span th:text="${sig.signatureReason}">Assinatura eletrônica avançada</span>
-                    </div>
-                    <div class="info-item">
-                        <label>Status:</label>
-                        <span th:if="${sig.valid}" style="color: #38a169; font-weight: bold;">Válida</span>
-                        <span th:unless="${sig.valid}" style="color: #e53e3e; font-weight: bold;">Inválida</span>
+            <div th:if="${result.signatures != null && !result.signatures.isEmpty()}" class="mt-6">
+                <h3 class="text-base font-semibold mb-3">Detalhes das Assinaturas</h3>
+                <div th:each="sig : ${result.signatures}" class="card">
+                    <div class="flex flex-col gap-3">
+                        <div th:if="${sig.signerName}" th:replace="~{fragments/ui :: infoItem('Assinante', ${sig.signerName})}"></div>
+                        <div th:if="${sig.signerCpf}" th:replace="~{fragments/ui :: infoItem('CPF', ${sig.signerCpf})}"></div>
+                        <div th:if="${sig.signerEmail}" th:replace="~{fragments/ui :: infoItem('Email', ${sig.signerEmail})}"></div>
+                        <div th:if="${sig.signedAt}" th:replace="~{fragments/ui :: infoItem('Data da assinatura', ${sig.signedAt})}"></div>
+                        <div th:if="${sig.signatureReason}" th:replace="~{fragments/ui :: infoItem('Motivo', ${sig.signatureReason})}"></div>
+                        <div class="info-item">
+                            <label>Status:</label>
+                            <span th:if="${sig.valid}" class="font-bold text-green-600">Valida</span>
+                            <span th:unless="${sig.valid}" class="font-bold text-red-600">Invalida</span>
+                        </div>
                     </div>
                 </div>
             </div>
 
         </div>
 
-        <div th:if="${error}" class="alert alert-error" style="margin-top: 15px;">
-            <p th:text="${error}"></p>
-        </div>
+        <div th:replace="~{fragments/ui :: alert('error', ${error})}"></div>
     </div>
-</body>
 
+</div>
+</th:block>
 </html>

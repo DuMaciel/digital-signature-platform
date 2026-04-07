@@ -44,6 +44,11 @@ public class SignatureController {
 
     @GetMapping("/")
     public String index() {
+        return "redirect:/documents";
+    }
+
+    @GetMapping("/sign-pdf")
+    public String signPdfPage() {
         return "index";
     }
 

@@ -2,104 +2,74 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>Assinador Digital</title>
-    <link th:href="@{/css/style.css}" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assinar PDF</title>
 </head>
-<body>
-    <div class="header">
-        <h1>Assinador Digital de PDF</h1>
-        <div class="user-info" th:if="${session.loggedUser}">
-            <span>Bem-vindo(a), <strong th:text="${session.userName}">Usuário</strong>!</span>
-            <a th:href="@{/documents}" class="validator-btn">Meus Documentos</a>
-            <a th:href="@{/validator}" class="validator-btn">Validador</a>
-            <a th:href="@{/profile}" class="profile-btn">Perfil</a>
-            <a th:href="@{/logout}" class="logout-btn">Sair</a>
-        </div>
-        <div th:unless="${session.loggedUser}">
-            <a th:href="@{/login}" class="login-btn">Fazer Login</a>
-        </div>
-    </div>
-    
-    <div class="container">
-        <!-- Success/Info Messages -->
-        <div th:if="${success}" class="alert alert-success">
-            <p th:text="${success}"></p>
-        </div>
-        
-        <div th:if="${info}" class="alert alert-info">
-            <p th:text="${info}"></p>
-        </div>
-        
+<th:block th:replace="~{fragments/layout :: page('Assinar PDF', 'sign', ~{::pageContent})}">
+<div th:fragment="pageContent">
+
+    <div th:replace="~{fragments/ui :: pageTitle('Assinar PDF')}"></div>
+
+    <div th:replace="~{fragments/ui :: alert('success', ${success})}"></div>
+    <div th:replace="~{fragments/ui :: alert('info', ${info})}"></div>
+    <div th:replace="~{fragments/ui :: alert('error', ${error})}"></div>
+
+    <div class="card">
+        <p class="text-gray-500 text-sm mb-4">Selecione um PDF para assinar diretamente.</p>
         <form method="POST" enctype="multipart/form-data" th:action="@{/preview}">
             <div class="form-field">
-                <label for="arquivo">Selecione um arquivo PDF:</label>
-                <input type="file" id="arquivo" name="arquivo" accept="application/pdf" required />
+                <label for="arquivo" class="form-label">Arquivo PDF:</label>
+                <input type="file" id="arquivo" name="arquivo" accept="application/pdf" required class="form-file" />
             </div>
-            <div>
-                <button type="submit">Abrir visualizador</button>
-            </div>
+            <button type="submit" class="btn btn-primary btn-full">Abrir Visualizador</button>
         </form>
-
-        <div th:if="${pdfSigned}" class="alert alert-success">
-            <p>PDF assinado com sucesso!</p>
-            <a th:href="@{/pdf-assinado}" target="_blank">Clique aqui para visualizar</a>
-        </div>
-
-        <div th:if="${error}" class="alert alert-error">
-            <p th:text="${error}"></p>
-        </div>
     </div>
-    
-    <!-- 2FA Recommendation Modal -->
-    <div th:if="${session.show2FAModal}" id="twoFactorModal" class="modal">
+
+    <div th:if="${pdfSigned}" class="alert alert-success">
+        <p>PDF assinado com sucesso!</p>
+        <a th:href="@{/pdf-assinado}" target="_blank">Clique aqui para visualizar</a>
+    </div>
+
+    <!-- 2FA Modal -->
+    <div th:if="${session.show2FAModal}" id="twoFactorModal" class="modal-backdrop">
         <div class="modal-content">
-            <div class="modal-header">
-                <h2>🔒 Proteja sua conta</h2>
+            <div class="px-8 py-6 bg-dark text-white rounded-t-xl">
+                <h2 class="m-0 text-white text-xl font-semibold">Proteja sua conta</h2>
             </div>
-            <div class="modal-body">
-                <p>Recomendamos fortemente que você ative a <strong>Autenticação de Dois Fatores (2FA)</strong> para adicionar uma camada extra de segurança à sua conta.</p>
-                <p>Com o 2FA ativado, além da senha, você precisará de um código temporário do seu aplicativo autenticador para fazer login.</p>
-                
-                <div class="modal-checkbox">
-                    <input type="checkbox" id="dontShowAgain" name="dontShowAgain" class="modal-checkbox-input">
-                    <label for="dontShowAgain" class="modal-checkbox-label">Não mostrar esta mensagem novamente</label>
+            <div class="px-8 py-6">
+                <p class="m-0 mb-3 leading-relaxed text-sm">Recomendamos que voce ative a <strong>Autenticacao de Dois Fatores (2FA)</strong> para maior seguranca.</p>
+                <div class="mt-4 flex items-center gap-2">
+                    <input type="checkbox" id="dontShowAgain" class="w-4 h-4 cursor-pointer accent-primary">
+                    <label for="dontShowAgain" class="m-0 font-normal cursor-pointer text-sm text-gray-500">Nao mostrar novamente</label>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" onclick="closeModal()" class="btn btn-secondary btn-auto">Fechar</button>
-                <a th:href="@{/setup-2fa}" class="btn btn-success btn-auto">Ativar 2FA Agora</a>
+            <div class="px-8 py-4 bg-surface flex gap-3 justify-end rounded-b-xl">
+                <button type="button" onclick="closeModal()" class="btn btn-secondary">Fechar</button>
+                <a th:href="@{/setup-2fa}" class="btn btn-primary">Ativar 2FA</a>
             </div>
         </div>
     </div>
-    
-    <script th:inline="javascript">
-        function closeModal() {
-            const dontShowAgain = document.getElementById('dontShowAgain').checked;
-            const modal = document.getElementById('twoFactorModal');
-            
-            // Submit form to backend with hidePermanently parameter
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.action = '/hide-2fa-modal';
-            
-            // Add hidePermanently parameter
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = 'hidePermanently';
-            input.value = dontShowAgain ? 'true' : 'false';
-            form.appendChild(input);
-            
-            document.body.appendChild(form);
-            form.submit();
-        }
-        
-        // Show modal only once per session
-        window.onload = function() {
-            const modal = document.getElementById('twoFactorModal');
-            if (modal) {
-                modal.style.display = 'flex';
-            }
-        };
-    </script>
-</body>
+
+</div>
+</th:block>
+
+<script>
+    function closeModal() {
+        const dontShowAgain = document.getElementById('dontShowAgain').checked;
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/hide-2fa-modal';
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'hidePermanently';
+        input.value = dontShowAgain ? 'true' : 'false';
+        form.appendChild(input);
+        document.body.appendChild(form);
+        form.submit();
+    }
+    window.onload = function() {
+        var modal = document.getElementById('twoFactorModal');
+        if (modal) modal.style.display = 'flex';
+    };
+</script>
 </html>

@@ -2,23 +2,19 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Erro na Assinatura</title>
-    <link th:href="@{/css/style.css}" rel="stylesheet">
 </head>
-<body>
-    <div class="header">
-        <h1>Assinatura Digital</h1>
+<th:block th:replace="~{fragments/auth-layout :: page('Erro na Assinatura', ~{::pageContent})}">
+<div th:fragment="pageContent">
+    <div class="alert alert-error">
+        <p th:text="${error}">Ocorreu um erro.</p>
     </div>
-
-    <div class="container">
-        <div class="alert alert-error">
-            <p th:text="${error}">Ocorreu um erro.</p>
-        </div>
-        <div style="margin-top: 20px;">
-            <a th:href="@{/login}">Fazer Login</a> |
-            <a th:href="@{/register}">Cadastrar</a> |
-            <a th:href="@{/documents}">Meus Documentos</a>
-        </div>
+    <div class="flex gap-3 flex-wrap mt-4">
+        <a th:href="@{/login}" class="btn btn-primary flex-1">Login</a>
+        <a th:href="@{/register}" class="btn btn-outline flex-1">Cadastrar</a>
+        <a th:href="@{/documents}" class="btn btn-outline flex-1">Documentos</a>
     </div>
-</body>
+</div>
+</th:block>
 </html>

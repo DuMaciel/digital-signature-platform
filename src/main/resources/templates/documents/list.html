@@ -2,100 +2,91 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>Meus Documentos</title>
-    <link th:href="@{/css/style.css}" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Documentos</title>
 </head>
-<body>
-    <div class="header">
-        <h1>Meus Documentos</h1>
-        <div class="user-info" th:if="${session.loggedUser}">
-            <span>Olá, <strong th:text="${session.userName}">Usuário</strong>!</span>
-            <a th:href="@{/}" class="home-btn">Assinador</a>
-            <a th:href="@{/profile}" class="profile-btn">Perfil</a>
-            <a th:href="@{/logout}" class="logout-btn">Sair</a>
-        </div>
-    </div>
+<th:block th:replace="~{fragments/layout :: page('Documentos', 'documents', ~{::pageContent})}">
+<div th:fragment="pageContent">
 
-    <div class="container">
-        <div th:if="${success}" class="alert alert-success">
-            <p th:text="${success}"></p>
-        </div>
-        <div th:if="${error}" class="alert alert-error">
-            <p th:text="${error}"></p>
-        </div>
+    <div th:replace="~{fragments/ui :: pageTitleWithAction('Documentos', '+ Novo Documento', @{/documents/new})}"></div>
 
-        <div style="margin-bottom: 20px;">
-            <a th:href="@{/documents/new}" class="button-primary">Novo Documento para Assinatura</a>
-        </div>
+    <div th:replace="~{fragments/ui :: alert('success', ${success})}"></div>
+    <div th:replace="~{fragments/ui :: alert('error', ${error})}"></div>
 
-        <!-- My Documents -->
-        <div class="profile-section">
-            <h2>Documentos Enviados</h2>
-            <div th:if="${myDocuments == null || myDocuments.isEmpty()}">
-                <p>Nenhum documento enviado ainda.</p>
-            </div>
-            <table th:if="${myDocuments != null && !myDocuments.isEmpty()}" style="width: 100%; border-collapse: collapse;">
-                <thead>
-                    <tr style="background: #f7fafc; text-align: left;">
-                        <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Documento</th>
-                        <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Status</th>
-                        <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Progresso</th>
-                        <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Criado em</th>
-                        <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr th:each="doc : ${myDocuments}" style="border-bottom: 1px solid #e2e8f0;">
-                        <td style="padding: 10px;">
-                            <a th:href="@{/documents/{id}(id=${doc.id})}" th:text="${doc.title}">documento.pdf</a>
-                        </td>
-                        <td style="padding: 10px;">
-                            <span th:switch="${doc.status.name()}">
-                                <span th:case="'PENDING'" style="color: #d69e2e; font-weight: bold;">Pendente</span>
-                                <span th:case="'COMPLETED'" style="color: #38a169; font-weight: bold;">Concluído</span>
-                                <span th:case="'CANCELLED'" style="color: #e53e3e; font-weight: bold;">Cancelado</span>
-                                <span th:case="'EXPIRED'" style="color: #a0aec0; font-weight: bold;">Expirado</span>
-                                <span th:case="'DRAFT'" style="color: #718096;">Rascunho</span>
-                            </span>
-                        </td>
-                        <td style="padding: 10px;" th:text="${doc.signedCount} + '/' + ${doc.totalSigners}">0/2</td>
-                        <td style="padding: 10px;" th:text="${#temporals.format(doc.createdAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</td>
-                        <td style="padding: 10px;">
-                            <a th:href="@{/documents/{id}(id=${doc.id})}">Detalhes</a>
-                            <span th:if="${doc.status.name() == 'COMPLETED'}"> |
-                                <a th:href="@{/documents/{id}/download(id=${doc.id})}">Baixar</a>
-                            </span>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <!-- Pending Signature Requests -->
-        <div class="profile-section" style="margin-top: 30px;">
+    <!-- Pending Signature Requests -->
+    <div th:if="${pendingRequests != null && !pendingRequests.isEmpty()}" class="card" style="border-left: 4px solid #E5A100;">
+        <div class="card-header">
             <h2>Assinaturas Pendentes</h2>
-            <div th:if="${pendingRequests == null || pendingRequests.isEmpty()}">
-                <p>Nenhuma assinatura pendente.</p>
-            </div>
-            <table th:if="${pendingRequests != null && !pendingRequests.isEmpty()}" style="width: 100%; border-collapse: collapse;">
+            <span class="badge badge-warning" th:text="${pendingRequests.size()}">0</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-sm">
                 <thead>
-                    <tr style="background: #f7fafc; text-align: left;">
-                        <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Documento</th>
-                        <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Solicitado por</th>
-                        <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Ações</th>
+                    <tr>
+                        <th class="th-cell">Documento</th>
+                        <th class="th-cell">Solicitado por</th>
+                        <th class="th-cell"></th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr th:each="req : ${pendingRequests}" style="border-bottom: 1px solid #e2e8f0;">
-                        <td style="padding: 10px;" th:text="${req.documentTitle}">documento.pdf</td>
-                        <td style="padding: 10px;" th:text="${req.ownerName}">Fulano</td>
-                        <td style="padding: 10px;">
-                            <a th:href="@{/sign(token=${req.token})}" class="button-primary" style="padding: 5px 15px; font-size: 14px;">Assinar</a>
+                    <tr th:each="req : ${pendingRequests}" class="hover:bg-primary-light transition-colors">
+                        <td class="td-cell" th:text="${req.documentTitle}">documento.pdf</td>
+                        <td class="td-cell" th:text="${req.ownerName}">Fulano</td>
+                        <td class="td-cell">
+                            <a th:href="@{/sign(token=${req.token})}" class="btn btn-primary btn-sm">Assinar</a>
                         </td>
                     </tr>
                 </tbody>
             </table>
         </div>
     </div>
-</body>
+
+    <!-- My Documents -->
+    <div class="card">
+        <div class="card-header">
+            <h2>Documentos Enviados</h2>
+        </div>
+
+        <div th:if="${myDocuments == null || myDocuments.isEmpty()}">
+            <div th:replace="~{fragments/ui :: empty('<i class=\'ph ph-folder-open text-primary\'></i>', 'Nenhum documento enviado ainda.')}"></div>
+            <div class="text-center">
+                <a th:href="@{/documents/new}" class="btn btn-primary">Criar Primeiro Documento</a>
+            </div>
+        </div>
+
+        <div th:if="${myDocuments != null && !myDocuments.isEmpty()}" class="overflow-x-auto">
+            <table class="w-full border-collapse text-sm">
+                <thead>
+                    <tr>
+                        <th class="th-cell">Documento</th>
+                        <th class="th-cell">Status</th>
+                        <th class="th-cell">Progresso</th>
+                        <th class="th-cell">Criado em</th>
+                        <th class="th-cell"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="doc : ${myDocuments}" class="hover:bg-primary-light transition-colors">
+                        <td class="td-cell">
+                            <a th:href="@{/documents/{id}(id=${doc.id})}" th:text="${doc.title}" class="font-semibold text-primary-hover hover:underline">documento.pdf</a>
+                        </td>
+                        <td class="td-cell">
+                            <th:block th:replace="~{fragments/ui :: docStatus(${doc.status})}"></th:block>
+                        </td>
+                        <td class="td-cell" th:text="${doc.signedCount} + '/' + ${doc.totalSigners}">0/2</td>
+                        <td class="td-cell" th:text="${#temporals.format(doc.createdAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</td>
+                        <td class="td-cell">
+                            <div class="flex gap-2">
+                                <a th:href="@{/documents/{id}(id=${doc.id})}" class="btn btn-outline btn-sm">Detalhes</a>
+                                <a th:if="${doc.status.name() == 'COMPLETED'}" th:href="@{/documents/{id}/download(id=${doc.id})}" class="btn btn-dark btn-sm">Baixar</a>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+</th:block>
 </html>
