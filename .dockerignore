@@ -1,0 +1,6 @@
+target/
+.git/
+*.log
+hs_err_pid*.log
+.idea/
+.vscode/

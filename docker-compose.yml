@@ -10,5 +10,26 @@ services:
       MONGO_INITDB_DATABASE: digital-signature
     volumes:
       - mongodb-data:/data/db
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: digital-signature-app
+    depends_on:
+      - mongodb
+    ports:
+      - "8080:8080"
+      - "35729:35729"
+    environment:
+      SPRING_DATA_MONGODB_HOST: mongodb
+      SPRING_DEVTOOLS_RESTART_ENABLED: "true"
+      SPRING_DEVTOOLS_LIVERELOAD_ENABLED: "true"
+      TESSERACT_DATAPATH: /usr/share/tesseract-ocr/5/tessdata
+    volumes:
+      - .:/app
+      - maven-repo:/root/.m2
+
 volumes:
   mongodb-data:
+  maven-repo:
