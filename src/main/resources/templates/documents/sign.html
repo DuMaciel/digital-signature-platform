@@ -78,7 +78,7 @@
         const hiddenPage = document.getElementById('pageNumber');
         const stampWidth = parseFloat(overlay.dataset.stampWidth || '250');
         const stampHeight = parseFloat(overlay.dataset.stampHeight || '110');
-        const DEFAULT_SCALE = 1.5;
+        const DEFAULT_SCALE = 4 / 3;
 
         let pdfDocument = null, currentPage = 1, pageViewport = null;
         let isDragging = false, dragOffsetX = 0, dragOffsetY = 0;
@@ -118,9 +118,12 @@
         });
         document.addEventListener('mousemove', function(e) {
             if (!isDragging) return;
-            var r = document.getElementById('pdfContainer').getBoundingClientRect();
-            var x = Math.max(0, Math.min(e.clientX - r.left - dragOffsetX, canvas.width - overlay.offsetWidth));
-            var y = Math.max(0, Math.min(e.clientY - r.top - dragOffsetY, canvas.height - overlay.offsetHeight));
+            var container = document.getElementById('pdfContainer');
+            var r = container.getBoundingClientRect();
+            var originX = r.left + container.clientLeft;
+            var originY = r.top + container.clientTop;
+            var x = Math.max(0, Math.min(e.clientX - originX - dragOffsetX, canvas.width - overlay.offsetWidth));
+            var y = Math.max(0, Math.min(e.clientY - originY - dragOffsetY, canvas.height - overlay.offsetHeight));
             overlay.style.left = x + 'px'; overlay.style.top = y + 'px'; updateHiddenFields();
         });
         document.addEventListener('mouseup', function() {

@@ -26,6 +26,7 @@ services:
       SPRING_DEVTOOLS_RESTART_ENABLED: "true"
       SPRING_DEVTOOLS_LIVERELOAD_ENABLED: "true"
       TESSERACT_DATAPATH: /usr/share/tesseract-ocr/5/tessdata
+      TZ: America/Sao_Paulo
     volumes:
       - .:/app
       - maven-repo:/root/.m2

@@ -22,7 +22,7 @@
 
     <div class="card" style="max-width: 62rem;">
         <div class="text-sm text-gray-500 mb-4">
-            <p th:text="${fileName} != null ? 'Arquivo: ' + fileName : 'Arquivo carregado'"></p>
+            <p th:text="${fileName != null ? 'Arquivo: ' + fileName : 'Arquivo carregado'}"></p>
             <p>Mova o retangulo para o local desejado e clique em "Assinar PDF".</p>
         </div>
 
@@ -78,7 +78,7 @@
         const hiddenPage = document.getElementById('pageNumber');
         const stampWidth = parseFloat(overlay.dataset.stampWidth || '250');
         const stampHeight = parseFloat(overlay.dataset.stampHeight || '110');
-        const DEFAULT_SCALE = 1.5;
+        const DEFAULT_SCALE = 4 / 3;
 
         let pdfDocument = null, currentPage = 1, pageViewport = null;
         let isDragging = false, dragOffsetX = 0, dragOffsetY = 0, resizeTimeout = null;
@@ -187,8 +187,10 @@
         document.addEventListener('mousemove', function(e) {
             if (!isDragging) return;
             var r = pdfContainer.getBoundingClientRect();
-            overlay.style.left = clamp(e.clientX - r.left - dragOffsetX, 0, r.width - overlay.offsetWidth) + 'px';
-            overlay.style.top = clamp(e.clientY - r.top - dragOffsetY, 0, r.height - overlay.offsetHeight) + 'px';
+            var originX = r.left + pdfContainer.clientLeft;
+            var originY = r.top + pdfContainer.clientTop;
+            overlay.style.left = clamp(e.clientX - originX - dragOffsetX, 0, r.width - overlay.offsetWidth) + 'px';
+            overlay.style.top = clamp(e.clientY - originY - dragOffsetY, 0, r.height - overlay.offsetHeight) + 'px';
         });
         document.addEventListener('mouseup', function() { if (isDragging) { isDragging = false; overlay.classList.remove('dragging'); saveCurrentPlacement(); } });
 

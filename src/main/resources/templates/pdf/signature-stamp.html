@@ -10,44 +10,55 @@
             margin: 0;
         }
 
-        body {
+        html, body {
             margin: 0;
             padding: 0;
+            height: 100%;
             font-family: Helvetica, Arial, sans-serif;
             background: transparent;
         }
 
         .signature-overlay {
-            width: 100%;
-            height: 100%;
-            padding: 4pt;
-            display: table;
-            table-layout: fixed;
+            position: relative;
+            width: 250pt;
+            height: 110pt;
             box-sizing: border-box;
         }
 
         .signature-overlay-logo {
-            display: table-cell;
-            width: 48pt;
+            position: absolute;
+            left: 4pt;
+            top: 45pt;
+            width: 56pt;
+            height: 20pt;
             text-align: center;
-            vertical-align: middle;
-            padding: 4pt;
             box-sizing: border-box;
         }
 
         .signature-overlay-logo img {
-            max-width: 38pt;
-            max-height: 38pt;
+            width: 48pt;
+            height: 19pt;
+            display: inline-block;
         }
 
         .signature-overlay-text {
-            display: table-cell;
-            vertical-align: middle;
-            padding: 0 10pt;
+            position: absolute;
+            left: 60pt;
+            top: 4pt;
+            width: 186pt;
+            height: 102pt;
+            padding: 20pt 6pt 0 6pt;
             color: #1a202c;
             font-size: 8pt;
             line-height: 1.35;
             box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .signature-overlay-text > div {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .signature-overlay-label {

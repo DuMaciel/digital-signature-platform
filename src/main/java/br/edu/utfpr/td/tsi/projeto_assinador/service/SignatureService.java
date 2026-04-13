@@ -204,6 +204,9 @@ public class SignatureService {
 
         byte[] stampedPdfBytes;
         try (PDDocument workingDocument = PDDocument.load(originalPdfBytes)) {
+            if (workingDocument.isEncrypted()) {
+                workingDocument.setAllSecurityToBeRemoved(true);
+            }
             addVisualSignature(workingDocument, signerIdentity, effectivePlacement, documentHashPreview);
             try (ByteArrayOutputStream stampedOut = new ByteArrayOutputStream()) {
                 workingDocument.save(stampedOut);
@@ -305,17 +308,10 @@ public class SignatureService {
 
         float safeX = Math.max(0, Math.min((float) placement.getX(), pageWidth - rectWidth));
         float safeYFromBottom = Math.max(0, Math.min((float) placement.getYFromBottom(), pageHeight - rectHeight));
-        float rectX = safeX;
-        float rectY = safeYFromBottom;
 
         try (PDPageContentStream contentStream = new PDPageContentStream(document, targetPage,
                 PDPageContentStream.AppendMode.APPEND, true, true)) {
-
-            System.out.printf(
-                    "[SignatureService] Desenhando estampa na página %d em (%.2f, %.2f) dimensões %.2f x %.2f%n",
-                    pageIndex + 1, rectX, rectY, rectWidth, rectHeight);
-            contentStream.drawImage(stampRenderResult.image(), rectX, rectY, rectWidth, rectHeight);
-
+            contentStream.drawImage(stampRenderResult.image(), safeX, safeYFromBottom, rectWidth, rectHeight);
         } catch (Exception e) {
             System.err.println("Erro ao adicionar estampa renderizada: " + e.getMessage());
         }
