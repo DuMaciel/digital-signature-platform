@@ -134,7 +134,9 @@
                         </td>
                         <td class="td-cell" th:text="${req.signedAt != null ? #temporals.format(req.signedAt, 'dd/MM/yyyy HH:mm') : '-'}">-</td>
                         <td class="td-cell">
-                            <form th:if="${req.status.name() == 'PENDING'}"
+                            <a th:if="${req.status.name() == 'PENDING' && req.signerEmail != null && req.signerEmail.equalsIgnoreCase(userEmail)}"
+                               th:href="@{/sign(token=${req.token})}" class="btn btn-primary btn-sm">Assinar</a>
+                            <form th:if="${req.status.name() == 'PENDING' && (req.signerEmail == null || !req.signerEmail.equalsIgnoreCase(userEmail))}"
                                   th:action="@{/documents/{id}/remind/{reqId}(id=${document.id}, reqId=${req.id})}"
                                   method="post" class="inline">
                                 <button type="submit" class="btn btn-outline btn-sm">Lembrar</button>

@@ -28,7 +28,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -153,6 +158,70 @@ public class DocumentServiceImpl implements DocumentService {
             result.add(dto);
         }
         return result;
+    }
+
+    @Override
+    public List<DocumentResponseDTO> getDocumentsForUser(String userId, String userEmail, String filter) {
+        String normalized = filter == null ? "all" : filter.toLowerCase();
+
+        Map<String, SignatureDocument> docs = new LinkedHashMap<>();
+        Map<String, SignatureRequest> userRequestByDocId = new LinkedHashMap<>();
+
+        // Owned documents
+        for (SignatureDocument doc : documentRepository.findByOwnerIdOrderByCreatedAtDesc(userId)) {
+            docs.put(doc.getId(), doc);
+        }
+
+        // Documents where user is a signer
+        for (SignatureRequest req : requestRepository.findBySignerEmail(userEmail)) {
+            userRequestByDocId.putIfAbsent(req.getDocumentId(), req);
+            if (!docs.containsKey(req.getDocumentId())) {
+                documentRepository.findById(req.getDocumentId()).ifPresent(d -> docs.put(d.getId(), d));
+            }
+        }
+
+        Set<String> ownerIds = new HashSet<>();
+        ownerIds.add(userId);
+
+        List<DocumentResponseDTO> result = new ArrayList<>();
+        for (SignatureDocument doc : docs.values()) {
+            DocumentResponseDTO dto = toResponseDTO(doc);
+            boolean isOwner = ownerIds.contains(doc.getOwnerId());
+            SignatureRequest userReq = userRequestByDocId.get(doc.getId());
+            dto.setUserIsOwner(isOwner);
+            dto.setUserIsSigner(userReq != null);
+            if (userReq != null) {
+                dto.setUserRequestStatus(userReq.getStatus());
+                if (userReq.getStatus() == SignatureRequestStatus.PENDING) {
+                    dto.setUserPendingToken(userReq.getToken());
+                }
+            }
+
+            if (matchesFilter(dto, normalized)) {
+                result.add(dto);
+            }
+        }
+
+        result.sort(Comparator.comparing(DocumentResponseDTO::getCreatedAt,
+                Comparator.nullsLast(Comparator.reverseOrder())));
+        return result;
+    }
+
+    private boolean matchesFilter(DocumentResponseDTO dto, String filter) {
+        switch (filter) {
+            case "sent":
+                return dto.isUserIsOwner();
+            case "received":
+                return dto.isUserIsSigner();
+            case "pending":
+                return dto.getUserPendingToken() != null;
+            case "signed":
+                return dto.getUserRequestStatus() == SignatureRequestStatus.SIGNED
+                        || (dto.isUserIsOwner() && dto.getStatus() == DocumentStatus.COMPLETED);
+            case "all":
+            default:
+                return true;
+        }
     }
 
     @Override

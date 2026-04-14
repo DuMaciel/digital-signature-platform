@@ -91,7 +91,7 @@ public class SigningController {
 
             model.addAttribute("token", token);
             model.addAttribute("requestId", request.getId());
-            model.addAttribute("userName", session.getAttribute("userName"));
+            model.addAttribute("userName", SignatureService.shortenName((String) session.getAttribute("userName")));
             model.addAttribute("userEmail", userEmail);
             model.addAttribute("cpfMasked", CpfValidator.mask((String) session.getAttribute("userCpf")));
             model.addAttribute("signDateTime", java.time.format.DateTimeFormatter

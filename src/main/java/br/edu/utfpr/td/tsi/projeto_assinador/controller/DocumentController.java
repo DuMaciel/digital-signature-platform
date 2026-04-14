@@ -1,7 +1,6 @@
 package br.edu.utfpr.td.tsi.projeto_assinador.controller;
 
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.DocumentResponseDTO;
-import br.edu.utfpr.td.tsi.projeto_assinador.dto.SignatureRequestResponseDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.SignerDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.service.DocumentService;
 import br.edu.utfpr.td.tsi.projeto_assinador.service.SignatureRequestService;
@@ -31,7 +30,8 @@ public class DocumentController {
     private final SignatureRequestService signatureRequestService;
 
     @GetMapping
-    public String listDocuments(HttpSession session, Model model, RedirectAttributes redirectAttributes) {
+    public String listDocuments(@RequestParam(value = "filter", required = false, defaultValue = "all") String filter,
+                                 HttpSession session, Model model, RedirectAttributes redirectAttributes) {
         String userId = (String) session.getAttribute("userId");
         String userEmail = (String) session.getAttribute("userEmail");
 
@@ -40,11 +40,12 @@ public class DocumentController {
             return "redirect:/login";
         }
 
-        List<DocumentResponseDTO> myDocuments = documentService.getDocumentsByOwner(userId);
-        List<SignatureRequestResponseDTO> pendingRequests = documentService.getPendingRequestsForUser(userEmail);
+        List<DocumentResponseDTO> documents = documentService.getDocumentsForUser(userId, userEmail, filter);
+        long pendingCount = documents.stream().filter(d -> d.getUserPendingToken() != null).count();
 
-        model.addAttribute("myDocuments", myDocuments);
-        model.addAttribute("pendingRequests", pendingRequests);
+        model.addAttribute("documents", documents);
+        model.addAttribute("filter", filter);
+        model.addAttribute("pendingCount", pendingCount);
         return "documents/list";
     }
 
@@ -139,6 +140,7 @@ public class DocumentController {
             DocumentResponseDTO document = documentService.getDocument(id, userId, userEmail);
             model.addAttribute("document", document);
             model.addAttribute("isOwner", true);
+            model.addAttribute("userEmail", userEmail);
             return "documents/detail";
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());

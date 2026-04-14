@@ -21,6 +21,13 @@ public interface DocumentService {
 
     List<SignatureRequestResponseDTO> getPendingRequestsForUser(String userEmail);
 
+    /**
+     * Returns all documents the user is involved with (as owner or signer),
+     * each annotated with user-specific role, pending signing token, and request status.
+     * Filter can be: "all", "sent", "received", "pending", "signed".
+     */
+    List<DocumentResponseDTO> getDocumentsForUser(String userId, String userEmail, String filter);
+
     void cancelDocument(String documentId, String ownerId);
 
     byte[] downloadCurrentPdf(String documentId, String userId, String userEmail);
