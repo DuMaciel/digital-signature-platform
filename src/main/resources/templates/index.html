@@ -15,19 +15,14 @@
     <div th:replace="~{fragments/ui :: alert('error', ${error})}"></div>
 
     <div class="card">
-        <p class="text-gray-500 text-sm mb-4">Selecione um PDF para assinar diretamente.</p>
-        <form method="POST" enctype="multipart/form-data" th:action="@{/preview}">
+        <p class="text-gray-500 text-sm mb-4">Atalho para assinar um PDF rapidamente: o documento será criado na sua conta com você como único assinante.</p>
+        <form method="POST" enctype="multipart/form-data" th:action="@{/sign-pdf}">
             <div class="form-field">
                 <label for="arquivo" class="form-label">Arquivo PDF:</label>
                 <input type="file" id="arquivo" name="arquivo" accept="application/pdf" required class="form-file" />
             </div>
-            <button type="submit" class="btn btn-primary btn-full">Abrir Visualizador</button>
+            <button type="submit" class="btn btn-primary btn-full">Assinar</button>
         </form>
-    </div>
-
-    <div th:if="${pdfSigned}" class="alert alert-success">
-        <p>PDF assinado com sucesso!</p>
-        <a th:href="@{/pdf-assinado}" target="_blank">Clique aqui para visualizar</a>
     </div>
 
 </div>
