@@ -55,7 +55,7 @@
 
         <div id="pdfContainer" class="pdf-preview-wrapper">
             <canvas id="pdfCanvas"></canvas>
-            <div th:replace="~{pdf/signature-stamp :: stamp('signatureOverlay', ${userName}, ${userEmail}, ${cpfMasked}, ${signDateTime}, ${documentHash}, '/images/utfpr_logo.png', 'signature-overlay--interactive', 250, 110, ${validatorURL})}"></div>
+            <div th:replace="~{pdf/signature-stamp :: stamp('signatureOverlay', ${userName}, ${userEmail}, ${cpfMasked}, ${signDateTime}, ${documentHash}, '/images/utfpr_logo.png', 'signature-overlay--interactive', 220, 60, ${validatorURL})}"></div>
         </div>
 
         <div class="flex items-center gap-2 mt-4 justify-center" id="pageControls" hidden>
@@ -76,8 +76,8 @@
         const hiddenX = document.getElementById('stampX');
         const hiddenYFromBottom = document.getElementById('stampYFromBottom');
         const hiddenPage = document.getElementById('pageNumber');
-        const stampWidth = parseFloat(overlay.dataset.stampWidth || '250');
-        const stampHeight = parseFloat(overlay.dataset.stampHeight || '110');
+        const stampWidth = parseFloat(overlay.dataset.stampWidth || '220');
+        const stampHeight = parseFloat(overlay.dataset.stampHeight || '60');
         const DEFAULT_SCALE = 4 / 3;
 
         let pdfDocument = null, currentPage = 1, pageViewport = null;

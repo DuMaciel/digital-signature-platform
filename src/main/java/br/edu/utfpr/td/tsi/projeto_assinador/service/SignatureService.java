@@ -4,8 +4,16 @@ import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.rendering.ImageType;
@@ -74,8 +82,8 @@ public class SignatureService {
     }
 
     public static final class SignaturePlacement {
-        public static final float DEFAULT_WIDTH = 250f;
-        public static final float DEFAULT_HEIGHT = 110f;
+        public static final float DEFAULT_WIDTH = 220f;
+        public static final float DEFAULT_HEIGHT = 60f;
 
         private final int pageIndex;
         private final double x;
@@ -202,69 +210,113 @@ public class SignatureService {
         }
         String documentHashPreview = hexHash.toString();
 
-        byte[] stampedPdfBytes;
-        try (PDDocument workingDocument = PDDocument.load(originalPdfBytes)) {
-            if (workingDocument.isEncrypted()) {
-                workingDocument.setAllSecurityToBeRemoved(true);
+        DerivedCredential credential = generateDerivedCertificate(signerIdentity);
+
+        KeyStore ks = KeyStore.getInstance("PKCS12");
+        try (InputStream certStream = new FileInputStream(certificatePath)) {
+            ks.load(certStream, certificatePassword.toCharArray());
+        }
+        String alias = ks.aliases().nextElement();
+        Certificate[] caChain = ks.getCertificateChain(alias);
+
+        Certificate[] newChain = new Certificate[caChain.length + 1];
+        newChain[0] = credential.certificate;
+        System.arraycopy(caChain, 0, newChain, 1, caChain.length);
+
+        byte[] stampPdfBytes = renderStampPdf(signerIdentity, documentHashPreview);
+
+        ByteArrayOutputStream signedOutputBuffer = new ByteArrayOutputStream();
+
+        try (PDDocument document = PDDocument.load(originalPdfBytes)) {
+            if (document.isEncrypted()) {
+                document.setAllSecurityToBeRemoved(true);
             }
-            addVisualSignature(workingDocument, signerIdentity, effectivePlacement, documentHashPreview);
-            try (ByteArrayOutputStream stampedOut = new ByteArrayOutputStream()) {
-                workingDocument.save(stampedOut);
-                stampedPdfBytes = stampedOut.toByteArray();
+
+            int numberOfPages = document.getNumberOfPages();
+            if (numberOfPages == 0) {
+                throw new IOException("Documento PDF sem páginas.");
+            }
+            int placementPage = effectivePlacement.getPageIndex();
+            int pageIndex = placementPage >= 0 ? Math.min(placementPage, numberOfPages - 1)
+                    : numberOfPages - 1;
+            PDPage targetPage = document.getPage(pageIndex);
+
+            float pageWidth = targetPage.getMediaBox().getWidth();
+            float pageHeight = targetPage.getMediaBox().getHeight();
+
+            float rectWidth = Math.min(SignaturePlacement.DEFAULT_WIDTH, pageWidth);
+            float rectHeight = Math.min(SignaturePlacement.DEFAULT_HEIGHT, pageHeight);
+            float safeX = Math.max(0, Math.min((float) effectivePlacement.getX(), pageWidth - rectWidth));
+            float safeYFromBottom = Math.max(0,
+                    Math.min((float) effectivePlacement.getYFromBottom(), pageHeight - rectHeight));
+
+            PDRectangle widgetRect = new PDRectangle(safeX, safeYFromBottom, rectWidth, rectHeight);
+
+            byte[] template = buildVisualSignatureTemplate(stampPdfBytes, widgetRect,
+                    pageWidth, pageHeight);
+
+            PDSignature signature = new PDSignature();
+            signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
+            signature.setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED);
+            signature.setName(signerIdentity.getFullName());
+            signature.setContactInfo(signerIdentity.getEmail());
+            signature.setLocation(certificateLocation);
+            signature.setReason("Assinatura eletrônica avançada - Lei 14.063/2020");
+            signature.setSignDate(Calendar.getInstance());
+
+            SignatureServiceImpl signatureImpl = new SignatureServiceImpl(credential.privateKey, newChain);
+            try (SignatureOptions signatureOptions = new SignatureOptions();
+                    InputStream templateStream = new ByteArrayInputStream(template)) {
+                signatureOptions.setVisualSignature(templateStream);
+                signatureOptions.setPage(pageIndex);
+                document.addSignature(signature, signatureImpl, signatureOptions);
+                document.saveIncremental(signedOutputBuffer);
             }
         }
 
-        Path tempStampedPdf = Files.createTempFile("stamped-pdf-", ".pdf");
-        try {
-            Files.write(tempStampedPdf, stampedPdfBytes);
-            System.out.println("[SignatureService] PDF com assinatura visual salvo temporariamente em: "
-                    + tempStampedPdf.toAbsolutePath());
+        output.write(signedOutputBuffer.toByteArray());
+        output.flush();
+    }
 
-            dumpDocumentSnapshot(stampedPdfBytes, "target/stamp-before-sign.pdf");
+    private byte[] buildVisualSignatureTemplate(byte[] stampPdfBytes, PDRectangle widgetRect,
+            float pageWidth, float pageHeight) throws IOException {
+        try (PDDocument template = new PDDocument();
+                PDDocument stampSource = PDDocument.load(stampPdfBytes)) {
 
-            DerivedCredential credential = generateDerivedCertificate(signerIdentity);
+            PDPage page = new PDPage(new PDRectangle(pageWidth, pageHeight));
+            template.addPage(page);
 
-            KeyStore ks = KeyStore.getInstance("PKCS12");
-            try (InputStream certStream = new FileInputStream(certificatePath)) {
-                ks.load(certStream, certificatePassword.toCharArray());
-            }
-            String alias = ks.aliases().nextElement();
-            Certificate[] caChain = ks.getCertificateChain(alias);
+            PDFRenderer renderer = new PDFRenderer(stampSource);
+            renderer.setSubsamplingAllowed(false);
+            var bufferedImage = renderer.renderImageWithDPI(0, 180f, ImageType.ARGB);
+            PDImageXObject stampImage = LosslessFactory.createFromImage(template, bufferedImage);
 
-            Certificate[] newChain = new Certificate[caChain.length + 1];
-            newChain[0] = credential.certificate;
-            System.arraycopy(caChain, 0, newChain, 1, caChain.length);
+            PDAcroForm acroForm = new PDAcroForm(template);
+            template.getDocumentCatalog().setAcroForm(acroForm);
 
-            ByteArrayOutputStream signedOutputBuffer = new ByteArrayOutputStream();
+            PDSignatureField signatureField = new PDSignatureField(acroForm);
+            PDAnnotationWidget widget = signatureField.getWidgets().get(0);
+            widget.setRectangle(widgetRect);
+            widget.setPage(page);
 
-            try (PDDocument document = PDDocument.load(tempStampedPdf.toFile())) {
-                PDSignature signature = new PDSignature();
-                signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
-                signature.setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED);
-                signature.setName(signerIdentity.getFullName());
-                signature.setContactInfo(signerIdentity.getEmail());
-                signature.setLocation(certificateLocation);
-                signature.setReason("Assinatura eletrônica avançada - Lei 14.063/2020");
-                signature.setSignDate(Calendar.getInstance());
-
-                SignatureServiceImpl signatureImpl = new SignatureServiceImpl(credential.privateKey, newChain);
-                try (SignatureOptions signatureOptions = new SignatureOptions()) {
-                    document.addSignature(signature, signatureImpl, signatureOptions);
-                }
-
-                document.saveIncremental(signedOutputBuffer);
+            PDAppearanceStream apStream = new PDAppearanceStream(template);
+            apStream.setBBox(new PDRectangle(0, 0, widgetRect.getWidth(), widgetRect.getHeight()));
+            PDResources apResources = new PDResources();
+            apStream.setResources(apResources);
+            try (PDPageContentStream cs = new PDPageContentStream(template, apStream)) {
+                cs.drawImage(stampImage, 0, 0, widgetRect.getWidth(), widgetRect.getHeight());
             }
 
-            output.write(signedOutputBuffer.toByteArray());
-            output.flush();
-        } finally {
-            try {
-                Files.deleteIfExists(tempStampedPdf);
-                System.out
-                        .println("[SignatureService] Arquivo temporário removido: " + tempStampedPdf.toAbsolutePath());
-            } catch (IOException e) {
-                System.err.println("Erro ao remover arquivo temporário: " + e.getMessage());
-            }
+            PDAppearanceDictionary appearance = new PDAppearanceDictionary();
+            appearance.setNormalAppearance(apStream);
+            widget.setAppearance(appearance);
+
+            page.getAnnotations().add(widget);
+            acroForm.setFields(java.util.Collections.singletonList(signatureField));
+
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            template.save(out);
+            return out.toByteArray();
         }
     }
 
@@ -315,6 +367,38 @@ public class SignatureService {
         } catch (Exception e) {
             System.err.println("Erro ao adicionar estampa renderizada: " + e.getMessage());
         }
+
+        // Mark page tree as updated so saveIncremental includes the new content stream
+        markForIncrementalSave(targetPage);
+    }
+
+    private void markForIncrementalSave(PDPage page) {
+        org.apache.pdfbox.cos.COSBase contents = page.getCOSObject().getItem(org.apache.pdfbox.cos.COSName.CONTENTS);
+        if (contents instanceof org.apache.pdfbox.cos.COSUpdateInfo cu) {
+            cu.setNeedToBeUpdated(true);
+        }
+        if (contents instanceof org.apache.pdfbox.cos.COSArray arr) {
+            for (int i = 0; i < arr.size(); i++) {
+                org.apache.pdfbox.cos.COSBase item = arr.getObject(i);
+                if (item instanceof org.apache.pdfbox.cos.COSUpdateInfo itemCu) {
+                    itemCu.setNeedToBeUpdated(true);
+                }
+            }
+        }
+        org.apache.pdfbox.pdmodel.PDResources resources = page.getResources();
+        if (resources != null) {
+            resources.getCOSObject().setNeedToBeUpdated(true);
+        }
+        page.getCOSObject().setNeedToBeUpdated(true);
+        org.apache.pdfbox.cos.COSBase parent = page.getCOSObject().getItem(org.apache.pdfbox.cos.COSName.PARENT);
+        while (parent instanceof org.apache.pdfbox.cos.COSUpdateInfo parentCu) {
+            parentCu.setNeedToBeUpdated(true);
+            if (parent instanceof org.apache.pdfbox.cos.COSDictionary parentDict) {
+                parent = parentDict.getItem(org.apache.pdfbox.cos.COSName.PARENT);
+            } else {
+                break;
+            }
+        }
     }
 
     private StampRenderResult createStampForm(PDDocument targetDocument, SignerIdentityDTO signerIdentity,
@@ -361,7 +445,7 @@ public class SignatureService {
     private byte[] renderStampPdf(SignerIdentityDTO signerIdentity, String documentHashPreview) throws IOException {
         Context context = new Context();
         context.setVariable("elementId", null);
-        context.setVariable("userName", signerIdentity.getFullName());
+        context.setVariable("userName", shortenName(signerIdentity.getFullName()));
         context.setVariable("userEmail", signerIdentity.getEmail());
         context.setVariable("cpfMasked", maskCpf(signerIdentity.getCpf()));
         context.setVariable("signDateTime", java.time.format.DateTimeFormatter
@@ -430,6 +514,22 @@ public class SignatureService {
             System.err.println("Não foi possível localizar o logo como arquivo: " + e.getMessage());
             return "/images/utfpr_logo.png";
         }
+    }
+
+    public static String shortenName(String fullName) {
+        if (fullName == null) return null;
+        String trimmed = fullName.trim();
+        if (trimmed.isEmpty()) return trimmed;
+        String[] parts = trimmed.split("\\s+");
+        if (parts.length <= 2) return trimmed;
+        StringBuilder sb = new StringBuilder(parts[0]);
+        for (int i = 1; i < parts.length - 1; i++) {
+            if (!parts[i].isEmpty()) {
+                sb.append(' ').append(Character.toUpperCase(parts[i].charAt(0))).append('.');
+            }
+        }
+        sb.append(' ').append(parts[parts.length - 1]);
+        return sb.toString();
     }
 
     private String maskCpf(String cpf) {
