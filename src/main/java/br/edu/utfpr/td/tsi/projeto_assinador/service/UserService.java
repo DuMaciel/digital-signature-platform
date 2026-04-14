@@ -140,4 +140,23 @@ public interface UserService {
     void requestPasswordReset(String email);
 
     void resetPassword(String token, String newPassword);
+
+    /**
+     * Check if an email belongs to an existing verified user.
+     *
+     * @param email the email to check
+     * @return true if a verified user exists for this email
+     */
+    boolean isEmailVerified(String email);
+
+    /**
+     * Get or create a verification token for a signer email. Used when a signer
+     * receives a signing link but does not yet have a verified account — since
+     * the signer has access to the signing email, we skip a separate email
+     * verification step and let them set password + CNH directly.
+     *
+     * @param email the signer email
+     * @return an active verification token, or empty if the user already has a verified account
+     */
+    java.util.Optional<String> getOrCreateSignerVerificationToken(String email);
 }

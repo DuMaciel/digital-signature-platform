@@ -372,6 +372,42 @@ public class UserServiceImpl implements UserService {
         return mapToResponseDTO(user);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isEmailVerified(String email) {
+        return userRepository.findByEmail(email)
+                .map(User::isEmailVerified)
+                .orElse(false);
+    }
+
+    @Override
+    @Transactional
+    public Optional<String> getOrCreateSignerVerificationToken(String email) {
+        Optional<User> existing = userRepository.findByEmail(email);
+        if (existing.isPresent() && existing.get().isEmailVerified()) {
+            return Optional.empty();
+        }
+
+        User user = existing.orElseGet(() -> User.builder()
+                .name(email)
+                .email(email)
+                .emailVerified(false)
+                .twoFactorEnabled(false)
+                .createdAt(LocalDateTime.now())
+                .build());
+
+        String token = user.getEmailVerificationToken();
+        LocalDateTime expiry = user.getEmailVerificationExpiry();
+        if (token == null || expiry == null || expiry.isBefore(LocalDateTime.now().plusMinutes(5))) {
+            token = RandomStringUtils.randomAlphanumeric(64);
+            user.setEmailVerificationToken(token);
+            user.setEmailVerificationExpiry(LocalDateTime.now().plusHours(24));
+        }
+        user.updateTimestamp();
+        userRepository.save(user);
+        return Optional.of(token);
+    }
+
     private User getValidUserForVerification(String token) {
         User user = userRepository.findByEmailVerificationToken(token)
                 .orElseThrow(() -> {

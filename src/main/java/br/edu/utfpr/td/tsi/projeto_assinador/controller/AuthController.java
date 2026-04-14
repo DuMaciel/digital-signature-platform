@@ -43,9 +43,13 @@ public class AuthController {
 	private static final String VALIDATE_2FA_VIEW = "auth/validate-2fa";
 
 	@GetMapping("/login")
-	public String showLoginPage(Model model) {
+	public String showLoginPage(@RequestParam(value = "email", required = false) String email, Model model) {
 		if (!model.containsAttribute("loginDTO")) {
-			model.addAttribute("loginDTO", new UserLoginDTO());
+			UserLoginDTO dto = new UserLoginDTO();
+			if (email != null && !email.isBlank()) {
+				dto.setEmail(email);
+			}
+			model.addAttribute("loginDTO", dto);
 		}
 		return "auth/login";
 	}
@@ -228,7 +232,7 @@ public class AuthController {
 
 			redirectAttributes.addFlashAttribute("success",
 					"Conta verificada com sucesso! Bem-vindo(a), " + cnhData.name() + "!");
-			return REDIRECT_HOME;
+			return resolvePostLoginRedirect(session);
 		} catch (Exception e) {
 			populateVerifyEmailModel(token, model);
 			model.addAttribute("error", e.getMessage());

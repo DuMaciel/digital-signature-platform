@@ -5,6 +5,7 @@ import br.edu.utfpr.td.tsi.projeto_assinador.model.SignatureRequest;
 import br.edu.utfpr.td.tsi.projeto_assinador.model.enums.SignatureRequestStatus;
 import br.edu.utfpr.td.tsi.projeto_assinador.service.SignatureRequestService;
 import br.edu.utfpr.td.tsi.projeto_assinador.service.SignatureService;
+import br.edu.utfpr.td.tsi.projeto_assinador.service.UserService;
 import br.edu.utfpr.td.tsi.projeto_assinador.util.CpfValidator;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class SigningController {
 
     private final SignatureRequestService signatureRequestService;
+    private final UserService userService;
 
     @Value("${app.base-url:}")
     private String appBaseURL;
@@ -44,9 +46,19 @@ public class SigningController {
             // Check if user is logged in
             String userEmail = (String) session.getAttribute("userEmail");
             if (userEmail == null) {
+                String signerEmail = request.getSignerEmail();
                 session.setAttribute("redirectAfterLogin", "/sign?token=" + token);
-                redirectAttributes.addFlashAttribute("info",
-                        "Faça login para assinar o documento. Se não possui conta, cadastre-se primeiro.");
+
+                if (!userService.isEmailVerified(signerEmail)) {
+                    java.util.Optional<String> verificationToken =
+                            userService.getOrCreateSignerVerificationToken(signerEmail);
+                    if (verificationToken.isPresent()) {
+                        redirectAttributes.addAttribute("token", verificationToken.get());
+                        return "redirect:/verify-email";
+                    }
+                }
+
+                redirectAttributes.addAttribute("email", signerEmail);
                 return "redirect:/login";
             }
 
