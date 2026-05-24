@@ -13,12 +13,12 @@ import java.security.PrivateKey;
 import java.security.cert.Certificate;
 import java.util.Collections;
 
-public class SignatureServiceImpl implements SignatureInterface {
+public class CmsSignatureBuilder implements SignatureInterface {
 
     private final PrivateKey privateKey;
     private final Certificate[] chain;
 
-    public SignatureServiceImpl(PrivateKey privateKey, Certificate[] chain) {
+    public CmsSignatureBuilder(PrivateKey privateKey, Certificate[] chain) {
         this.privateKey = privateKey;
         this.chain = chain;
     }

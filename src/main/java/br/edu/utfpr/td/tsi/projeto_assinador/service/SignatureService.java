@@ -44,7 +44,7 @@ import org.springframework.stereotype.Service;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 
-import br.edu.utfpr.td.tsi.projeto_assinador.service.impl.SignatureServiceImpl;
+import br.edu.utfpr.td.tsi.projeto_assinador.service.impl.CmsSignatureBuilder;
 import javax.imageio.ImageIO;
 import java.io.*;
 import java.math.BigInteger;
@@ -264,7 +264,7 @@ public class SignatureService {
             signature.setReason("Assinatura eletrônica avançada - Lei 14.063/2020");
             signature.setSignDate(Calendar.getInstance());
 
-            SignatureServiceImpl signatureImpl = new SignatureServiceImpl(credential.privateKey, newChain);
+            CmsSignatureBuilder signatureImpl = new CmsSignatureBuilder(credential.privateKey, newChain);
             try (SignatureOptions signatureOptions = new SignatureOptions();
                     InputStream templateStream = new ByteArrayInputStream(template)) {
                 signatureOptions.setVisualSignature(templateStream);
