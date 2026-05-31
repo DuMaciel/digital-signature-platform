@@ -11,7 +11,7 @@ import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder;
 import java.io.InputStream;
 import java.security.PrivateKey;
 import java.security.cert.Certificate;
-import java.util.Collections;
+import java.util.Arrays;
 
 public class CmsSignatureBuilder implements SignatureInterface {
 
@@ -37,7 +37,7 @@ public class CmsSignatureBuilder implements SignatureInterface {
                     new JcaContentSignerBuilder("SHA256withRSA").build(privateKey),
                     (java.security.cert.X509Certificate) chain[0]));
 
-            generator.addCertificates(new JcaCertStore(Collections.singletonList(chain[0])));
+            generator.addCertificates(new JcaCertStore(Arrays.asList(chain)));
 
             return generator.generate(contentData, false).getEncoded();
 
