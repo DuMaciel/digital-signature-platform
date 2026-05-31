@@ -8,9 +8,11 @@ import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x500.style.BCStyle;
 import org.bouncycastle.asn1.x500.style.IETFUtils;
 import org.bouncycastle.cert.X509CertificateHolder;
+import org.bouncycastle.cms.CMSProcessableByteArray;
 import org.bouncycastle.cms.CMSSignedData;
 import org.bouncycastle.cms.SignerInformation;
 import org.bouncycastle.cms.SignerInformationStore;
+import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.util.Store;
 import org.springframework.beans.factory.annotation.Value;
@@ -59,14 +61,11 @@ public class ValidatorService {
             X509Certificate caCertificate = loadCertificate();
 
             for (PDSignature signature : signatureDictionaries) {
-                try (InputStream byteArrayStream = new ByteArrayInputStream(bytes)) {
-                    byte[] contents = signature.getContents(byteArrayStream);
-                    SignatureInfoDTO info = extractSignatureInfo(contents, caCertificate, signature);
-                    if (info != null) {
-                        signatureInfos.add(info);
-                        if (info.isValid()) {
-                            signedByUs = true;
-                        }
+                SignatureInfoDTO info = extractSignatureInfo(bytes, caCertificate, signature);
+                if (info != null) {
+                    signatureInfos.add(info);
+                    if (info.isValid()) {
+                        signedByUs = true;
                     }
                 }
             }
@@ -91,9 +90,18 @@ public class ValidatorService {
         return (X509Certificate) keyStore.getCertificate(alias);
     }
 
-    private SignatureInfoDTO extractSignatureInfo(byte[] cmsData, X509Certificate caCert, PDSignature pdSignature) {
+    private SignatureInfoDTO extractSignatureInfo(byte[] pdfBytes, X509Certificate caCert, PDSignature pdSignature) {
         try {
-            CMSSignedData signedData = new CMSSignedData(cmsData);
+            byte[] cmsData;
+            try (InputStream s = new ByteArrayInputStream(pdfBytes)) {
+                cmsData = pdSignature.getContents(s);
+            }
+            byte[] signedContent;
+            try (InputStream s = new ByteArrayInputStream(pdfBytes)) {
+                signedContent = pdSignature.getSignedContent(s);
+            }
+
+            CMSSignedData signedData = new CMSSignedData(new CMSProcessableByteArray(signedContent), cmsData);
             Store<X509CertificateHolder> certificatesStore = signedData.getCertificates();
             SignerInformationStore signers = signedData.getSignerInfos();
             Collection<SignerInformation> c = signers.getSigners();
@@ -111,7 +119,8 @@ public class ValidatorService {
                     boolean valid = false;
                     try {
                         cert.verify(caCert.getPublicKey());
-                        valid = true;
+                        var verifier = new JcaSimpleSignerInfoVerifierBuilder().setProvider("BC").build(cert);
+                        valid = signer.verify(verifier);
                     } catch (Exception ignored) {
                     }
 
