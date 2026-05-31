@@ -26,10 +26,16 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.security.KeyStore;
 import java.security.Security;
+import java.security.cert.CertPathValidator;
+import java.security.cert.CertificateFactory;
+import java.security.cert.PKIXParameters;
+import java.security.cert.TrustAnchor;
 import java.security.cert.X509Certificate;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 
 @Service
@@ -118,9 +124,23 @@ public class ValidatorService {
 
                     boolean valid = false;
                     try {
-                        cert.verify(caCert.getPublicKey());
                         var verifier = new JcaSimpleSignerInfoVerifierBuilder().setProvider("BC").build(cert);
-                        valid = signer.verify(verifier);
+                        if (!signer.verify(verifier)) throw new Exception();
+
+                        boolean[] ku = cert.getKeyUsage();
+                        if (ku == null || !ku[1]) throw new Exception();
+
+                        Date signingTime = pdSignature.getSignDate() != null
+                                ? pdSignature.getSignDate().getTime() : new Date();
+                        PKIXParameters pkix = new PKIXParameters(
+                                Collections.singleton(new TrustAnchor(caCert, null)));
+                        pkix.setRevocationEnabled(false);
+                        pkix.setDate(signingTime);
+                        CertPathValidator.getInstance("PKIX").validate(
+                                CertificateFactory.getInstance("X.509")
+                                        .generateCertPath(Collections.singletonList(cert)),
+                                pkix);
+                        valid = true;
                     } catch (Exception ignored) {
                     }
 
