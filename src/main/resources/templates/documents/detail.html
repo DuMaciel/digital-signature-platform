@@ -62,6 +62,9 @@
             <a th:if="${!document.filesRemoved}" th:href="@{/documents/{id}/download(id=${document.id})}" class="btn btn-dark">
                 <i class="ph ph-download-simple"></i> Baixar PDF
             </a>
+            <a th:if="${!document.filesRemoved}" th:href="@{/documents/{id}/download-original(id=${document.id})}" class="btn btn-secondary">
+                <i class="ph ph-file-pdf"></i> Baixar original
+            </a>
             <span th:if="${document.filesRemoved}" class="btn btn-secondary" style="opacity:0.5; cursor:not-allowed;">
                 <i class="ph ph-download-simple"></i> Arquivo indisponível
             </span>

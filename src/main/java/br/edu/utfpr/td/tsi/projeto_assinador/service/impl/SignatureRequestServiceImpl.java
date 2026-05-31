@@ -14,6 +14,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.bson.types.ObjectId;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.stereotype.Service;
 
@@ -89,6 +91,12 @@ public class SignatureRequestServiceImpl implements SignatureRequestService {
                     document.getTitle() + "_signed",
                     "application/pdf"
             );
+
+            // Excluir versão intermediária anterior (preservar apenas o original)
+            String prevFileId = document.getCurrentFileId();
+            if (prevFileId != null && !prevFileId.equals(document.getOriginalFileId())) {
+                gridFsTemplate.delete(new Query(Criteria.where("_id").is(new ObjectId(prevFileId))));
+            }
 
             // Update document with new file (optimistic locking protects this)
             document.setCurrentFileId(newFileId.toString());

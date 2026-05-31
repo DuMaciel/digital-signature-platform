@@ -190,6 +190,20 @@ public class DocumentController {
                 .body(resource);
     }
 
+    @GetMapping("/{id}/download-original")
+    public ResponseEntity<ByteArrayResource> downloadOriginalPdf(@PathVariable String id, HttpSession session) {
+        String userId = (String) session.getAttribute("userId");
+        String userEmail = (String) session.getAttribute("userEmail");
+
+        byte[] pdf = documentService.downloadOriginalPdf(id, userId, userEmail);
+        ByteArrayResource resource = new ByteArrayResource(pdf);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"documento-original.pdf\"")
+                .contentType(MediaType.APPLICATION_PDF)
+                .contentLength(pdf.length)
+                .body(resource);
+    }
+
     @PostMapping("/{id}/remind/{requestId}")
     public String sendReminder(@PathVariable String id, @PathVariable String requestId,
                                 HttpSession session, RedirectAttributes redirectAttributes) {
