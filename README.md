@@ -1,12 +1,10 @@
 # Digital Signature Platform
 
-Plataforma acadêmica para fluxos de assinatura eletrônica de documentos PDF com múltiplos signatários, verificação de identidade apoiada pela CNH Digital e validação criptográfica das assinaturas.
+Plataforma web para fluxos de assinatura eletrônica de documentos PDF com múltiplos signatários, verificação de identidade apoiada pela CNH Digital e validação criptográfica das assinaturas.
 
-Academic platform for multi-signer electronic PDF workflows, identity verification supported by the Brazilian Digital Driver's License, and cryptographic signature validation.
+Web platform for multi-signer electronic PDF workflows, identity verification supported by the Brazilian Digital Driver's License, and cryptographic signature validation.
 
 [Português](#português) · [English](#english)
-
-> **Status acadêmico / Academic status:** este projeto é um protótipo de pesquisa e não está pronto para uso em produção. Os certificados emitidos pela aplicação partem de uma autoridade certificadora local e **não equivalem a certificados qualificados ICP-Brasil**. / This is a research prototype and is not production-ready. Certificates issued by the application originate from a local certification authority and **are not equivalent to qualified ICP-Brasil certificates**.
 
 ---
 
@@ -116,7 +114,7 @@ openssl pkcs12 -export \
   -name digital-signature-development-ca
 ```
 
-Use a mesma senha informada no segundo comando como `CERTIFICATE_PASSWORD`. Essa autoridade local serve apenas para desenvolvimento e demonstração acadêmica.
+Use a mesma senha informada no segundo comando como `CERTIFICATE_PASSWORD`. Essa autoridade local serve apenas para desenvolvimento e testes.
 
 Principais variáveis:
 
@@ -214,6 +212,8 @@ Após o encerramento formal da extensão, **Eduardo Maciel assumiu individualmen
 
 Essa separação histórica é importante: o protótipo inicial é resultado do trabalho dos três autores; a arquitetura de gestão documental e a análise acadêmica posteriores correspondem à evolução individual realizada por Eduardo Maciel para o TCC.
 
+A versão atual corresponde ao escopo final definido e implementado para o TCC.
+
 ### Autores
 
 | Autor | Participação | Contato |
@@ -224,12 +224,10 @@ Essa separação histórica é importante: o protótipo inicial é resultado do 
 
 ### Limitações conhecidas
 
-- A autoridade certificadora usada para assinar documentos é local; as assinaturas resultantes não são qualificadas ICP-Brasil.
 - A validação criptográfica da CNH confirma a integridade e a cadeia do documento, mas não prova biometricamente que quem o apresentou é seu titular.
 - A consulta a CRLs opera em modo tolerante a falhas de rede; indisponibilidade externa pode impedir uma confirmação completa de revogação.
 - O controle de acesso HTTP usa sessão e interceptadores próprios; a configuração atual do Spring Security permite todas as requisições e desabilita CSRF.
 - Segredos TOTP são armazenados sem criptografia em repouso.
-- A implantação de produção ainda exigiria HTTPS, gestão externa de chaves e segredos, políticas de backup, monitoramento, auditoria reforçada e uma revisão de segurança independente.
 
 ### Referência acadêmica
 
@@ -340,7 +338,7 @@ mkdir -p secrets
 
 Place the local certification authority at `secrets/certificado.p12`. The `secrets/` directory, PKCS#12 files, and `.env` are excluded from Git and the Docker build context.
 
-The OpenSSL commands in the [Portuguese configuration section](#configuração-segura) create a development-only authority. Use its export password as `CERTIFICATE_PASSWORD`. A locally generated authority is suitable only for development and academic demonstrations.
+The OpenSSL commands in the [Portuguese configuration section](#configuração-segura) create a development-only authority. Use its export password as `CERTIFICATE_PASSWORD`. A locally generated authority is suitable only for development and testing.
 
 | Variable | Purpose | Development default |
 |---|---|---|
@@ -436,6 +434,8 @@ After the formal end of the extension project, **Eduardo Maciel independently co
 
 This distinction matters: the initial prototype is the work of all three authors, while the document-management architecture and subsequent academic analysis are Eduardo Maciel's individual post-extension evolution for the thesis.
 
+The current version represents the final scope defined and implemented for the thesis.
+
 ### Authors
 
 | Author | Participation | Contact |
@@ -446,12 +446,10 @@ This distinction matters: the initial prototype is the work of all three authors
 
 ### Known limitations
 
-- The document-signing authority is local; resulting signatures are not qualified ICP-Brasil signatures.
 - Cryptographic validation of a Digital Driver's License confirms its integrity and certificate chain, but does not biometrically prove that the presenter is the document holder.
 - CRL checks tolerate network failures; external unavailability can prevent complete revocation confirmation.
 - HTTP access control relies on custom sessions and interceptors; the current Spring Security configuration permits all requests and disables CSRF.
 - TOTP secrets are stored without encryption at rest.
-- Production deployment would still require HTTPS, external key and secret management, backup policies, monitoring, stronger auditing, and an independent security review.
 
 ### Academic citation
 
