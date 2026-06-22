@@ -2,7 +2,7 @@
 
 Plataforma web para fluxos de assinatura eletrônica de documentos PDF com múltiplos signatários, verificação de identidade apoiada pela CNH Digital e validação criptográfica das assinaturas.
 
-Web platform for multi-signer electronic PDF workflows, identity verification supported by the Brazilian Digital Driver's License, and cryptographic signature validation.
+Web platform for electronic signature workflows involving PDF documents and multiple signers, identity verification supported by the Brazilian Digital Driver's License, and cryptographic signature validation.
 
 [Português](#português) · [English](#english)
 
@@ -12,7 +12,7 @@ Web platform for multi-signer electronic PDF workflows, identity verification su
 
 ### Visão geral
 
-A **Digital Signature Platform** organiza a assinatura eletrônica como um ciclo de vida completo, e não apenas como a inserção de uma imagem em um PDF. Um usuário pode cadastrar um documento, convidar vários signatários, acompanhar pendências, aplicar assinaturas sucessivas sem invalidar as anteriores e validar posteriormente os blocos criptográficos presentes no arquivo.
+A plataforma organiza a assinatura eletrônica como um ciclo de vida completo. Um usuário pode cadastrar um documento, convidar vários signatários, acompanhar pendências, aplicar assinaturas sucessivas sem invalidar as anteriores e validar posteriormente os blocos criptográficos presentes no arquivo.
 
 O projeto combina:
 
@@ -77,27 +77,18 @@ flowchart TB
 
 ### Pré-requisitos
 
-Para Docker, são necessários Docker Engine e Docker Compose. Para execução local, use:
+Para executar o projeto, são necessários apenas o Docker Engine e o plugin Docker Compose v2.
 
-- Java 17;
-- Maven 3.9 ou compatível;
-- MongoDB;
-- Tesseract OCR com o pacote de idioma português;
-- um servidor SMTP para os fluxos de e-mail;
-- uma autoridade certificadora de desenvolvimento em PKCS#12 para assinar e validar documentos.
+### Configuração
 
-### Configuração segura
-
-Nenhum certificado ou senha deve ser versionado. As propriedades sensíveis são recebidas por variáveis de ambiente. Comece pelo modelo:
+Crie o arquivo de configuração e o diretório usado pelo Compose:
 
 ```bash
 cp .env.example .env
 mkdir -p secrets
 ```
 
-Coloque a autoridade certificadora local em `secrets/certificado.p12`. O diretório `secrets/`, arquivos PKCS#12 e o `.env` estão ignorados pelo Git e pelo contexto de build do Docker.
-
-Para gerar uma autoridade **exclusivamente de desenvolvimento**, é possível usar OpenSSL:
+O Compose monta `secrets/certificado.p12` no contêiner e usa `CERTIFICATE_PASSWORD`, definida no `.env`, para abrir o arquivo. Caso você ainda não possua um PKCS#12 para testes, gere um com OpenSSL:
 
 ```bash
 openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 -nodes \
@@ -114,26 +105,22 @@ openssl pkcs12 -export \
   -name digital-signature-development-ca
 ```
 
-Use a mesma senha informada no segundo comando como `CERTIFICATE_PASSWORD`. Essa autoridade local serve apenas para desenvolvimento e testes.
+Informe no `.env` a mesma senha usada na exportação do PKCS#12.
 
 Principais variáveis:
 
-| Variável | Finalidade | Padrão de desenvolvimento |
-|---|---|---|
-| `CERTIFICATE_PATH` | Caminho externo do PKCS#12 | `./secrets/certificado.p12` |
-| `CERTIFICATE_PASSWORD` | Senha do PKCS#12 | sem valor |
-| `CERTIFICATE_COMMON_NAME` | Nome da autoridade local | `Digital Signature Platform` |
-| `CERTIFICATE_VALIDITY_TIME` | Validade do certificado derivado, em minutos | `1440` |
-| `MONGODB_HOST` / `MONGODB_PORT` | Conexão com o MongoDB | `localhost` / `27017` |
-| `MONGODB_DATABASE` | Banco da aplicação | `digital-signature` |
-| `MONGODB_USERNAME` / `MONGODB_PASSWORD` | Credenciais do banco | `root` / `root` |
-| `MAIL_HOST` / `MAIL_PORT` | Servidor SMTP | `smtp.example.com` / `587` |
-| `MAIL_USERNAME` / `MAIL_PASSWORD` | Credenciais SMTP | sem valor |
-| `MAIL_FROM` | Remetente das mensagens | `noreply@example.com` |
-| `APP_BASE_URL` | URL usada em links enviados por e-mail | `http://localhost:8080` |
-| `ICP_BRASIL_CACHE_DIR` | Cache do conjunto de certificados ICP-Brasil | `.cache/icp-brasil` |
-
-Substitua todos os padrões de senha fora de um ambiente local e use um gerenciador de segredos em qualquer implantação real.
+| Variável | Finalidade |
+|---|---|
+| `CERTIFICATE_PASSWORD` | Senha do PKCS#12 |
+| `CERTIFICATE_COMMON_NAME` | Nome da autoridade emissora |
+| `CERTIFICATE_VALIDITY_TIME` | Validade do certificado derivado, em minutos |
+| `CERTIFICATE_LOCATION` | Localidade incluída na configuração do certificado |
+| `MONGODB_DATABASE` | Banco da aplicação |
+| `MONGODB_USERNAME` / `MONGODB_PASSWORD` | Credenciais do MongoDB |
+| `MAIL_HOST` / `MAIL_PORT` | Servidor SMTP |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | Credenciais SMTP |
+| `MAIL_FROM` | Remetente das mensagens |
+| `APP_BASE_URL` | URL usada nos links enviados por e-mail |
 
 ### Execução com Docker
 
@@ -151,23 +138,10 @@ docker compose down
 
 Use `docker compose down -v` somente quando também desejar apagar os volumes locais do MongoDB e do repositório Maven.
 
-### Execução local
-
-Inicie o MongoDB, instale o Tesseract com o idioma português e carregue as variáveis do arquivo `.env`:
-
-```bash
-set -a
-source .env
-set +a
-mvn spring-boot:run
-```
-
-No Linux baseado em Debian/Ubuntu, as dependências de OCR podem ser instaladas com `tesseract-ocr`, `tesseract-ocr-por`, `libtesseract-dev` e `libleptonica-dev`.
-
 ### Testes
 
 ```bash
-mvn test
+docker compose run --rm --build --no-deps app mvn test
 ```
 
 Os testes atuais cobrem regras críticas do fluxo de convites, incluindo vínculo entre convite e e-mail autenticado, expiração, rejeição e conflitos otimistas durante assinaturas concorrentes.
@@ -229,20 +203,6 @@ A versão atual corresponde ao escopo final definido e implementado para o TCC.
 - O controle de acesso HTTP usa sessão e interceptadores próprios; a configuração atual do Spring Security permite todas as requisições e desabilita CSRF.
 - Segredos TOTP são armazenados sem criptografia em repouso.
 
-### Referência acadêmica
-
-Este repositório é o artefato de software associado ao TCC de Eduardo Maciel. Depois de publicar o repositório, substitua a URL abaixo pelo endereço definitivo:
-
-```bibtex
-@software{maciel_digital_signature_platform_2026,
-  author  = {Maciel, Eduardo and Fernandes, Fellipe Altran and Nishi, Carlos Eduardo},
-  title   = {Digital Signature Platform},
-  year    = {2026},
-  url     = {https://github.com/OWNER/digital-signature-platform},
-  note    = {Software associado a trabalho de conclusão de curso}
-}
-```
-
 ### Licença
 
 Distribuído sob a licença MIT. Consulte [Licence](Licence).
@@ -253,18 +213,18 @@ Distribuído sob a licença MIT. Consulte [Licence](Licence).
 
 ### Overview
 
-**Digital Signature Platform** treats electronic signing as a complete document lifecycle rather than the placement of an image on a PDF. A user can register a document, invite multiple signers, track pending actions, apply successive signatures without invalidating previous ones, and later validate the cryptographic signature blocks embedded in the file.
+The platform organizes electronic signing as a complete lifecycle. A user can register a document, invite multiple signers, track pending actions, apply successive signatures without invalidating previous ones, and later validate the cryptographic signature blocks embedded in the file.
 
 The project combines:
 
 - incremental PDF signing with **Apache PDFBox**;
 - **CMS/PKCS#7**, X.509 certificates, and RSA/SHA-256 signatures with **Bouncy Castle**;
 - account registration, email verification, password recovery, and TOTP two-factor authentication;
-- cryptographic validation of the Brazilian Digital Driver's License against **ICP-Brasil**, including non-blocking CRL checks, timestamp analysis, and OCR extraction of the holder's name and tax identifier;
+- cryptographic validation of the Brazilian Digital Driver's License against the **ICP-Brasil** certificate chain, including non-blocking CRL checks, timestamp analysis, and OCR extraction of the holder's name and CPF (Brazilian taxpayer identification number);
 - document and version management with **MongoDB/GridFS**;
 - email invitations, individual access tokens, and per-signer status tracking;
 - a positionable visual signature stamp rendered with Thymeleaf and OpenHTML2PDF;
-- subsequent signature validation and technical audit evidence.
+- subsequent signature validation and recording of technical audit evidence.
 
 ### Functional flow
 
@@ -309,7 +269,7 @@ flowchart TB
 |---|---|
 | Web interface | Thymeleaf, HTML, and CSS; forms, dashboard, viewing, and stamp positioning |
 | Application | Spring Boot 3.0, controllers, and domain services |
-| Account security | BCrypt, email verification, password reset, and TOTP |
+| Account security | BCrypt, email verification, password reset, and TOTP/Google Authenticator |
 | Documents | PDFBox, incremental updates, original/current versions, and visual stamp |
 | Cryptography | Bouncy Castle, CMS, X.509, PKIX, and RSA/SHA-256 |
 | Identity | Digital Driver's License signature validation, ICP-Brasil chain, CRLs, TSA, and Tess4J/Tesseract |
@@ -318,44 +278,48 @@ flowchart TB
 
 ### Requirements
 
-Docker users need Docker Engine and Docker Compose. A local setup requires:
+Running the project requires only Docker Engine and the Docker Compose v2 plugin.
 
-- Java 17;
-- Maven 3.9 or compatible;
-- MongoDB;
-- Tesseract OCR with Portuguese language data;
-- an SMTP server for email workflows;
-- a development PKCS#12 certification authority for document signing and validation.
+### Configuration
 
-### Secure configuration
-
-Certificates and passwords must never be committed. Sensitive properties are supplied through environment variables:
+Create the configuration file and the directory used by Compose:
 
 ```bash
 cp .env.example .env
 mkdir -p secrets
 ```
 
-Place the local certification authority at `secrets/certificado.p12`. The `secrets/` directory, PKCS#12 files, and `.env` are excluded from Git and the Docker build context.
+Compose mounts `secrets/certificado.p12` into the container and uses `CERTIFICATE_PASSWORD`, defined in `.env`, to open the file. If you do not yet have a PKCS#12 file for testing, generate one with OpenSSL:
 
-The OpenSSL commands in the [Portuguese configuration section](#configuração-segura) create a development-only authority. Use its export password as `CERTIFICATE_PASSWORD`. A locally generated authority is suitable only for development and testing.
+```bash
+openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 -nodes \
+  -keyout secrets/ca.key \
+  -out secrets/ca.crt \
+  -subj "/C=BR/O=Development/CN=Digital Signature Platform Development CA" \
+  -addext "basicConstraints=critical,CA:TRUE" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign,digitalSignature"
 
-| Variable | Purpose | Development default |
-|---|---|---|
-| `CERTIFICATE_PATH` | External PKCS#12 path | `./secrets/certificado.p12` |
-| `CERTIFICATE_PASSWORD` | PKCS#12 password | empty |
-| `CERTIFICATE_COMMON_NAME` | Local authority name | `Digital Signature Platform` |
-| `CERTIFICATE_VALIDITY_TIME` | Derived-certificate validity in minutes | `1440` |
-| `MONGODB_HOST` / `MONGODB_PORT` | MongoDB connection | `localhost` / `27017` |
-| `MONGODB_DATABASE` | Application database | `digital-signature` |
-| `MONGODB_USERNAME` / `MONGODB_PASSWORD` | Database credentials | `root` / `root` |
-| `MAIL_HOST` / `MAIL_PORT` | SMTP server | `smtp.example.com` / `587` |
-| `MAIL_USERNAME` / `MAIL_PASSWORD` | SMTP credentials | empty |
-| `MAIL_FROM` | Message sender | `noreply@example.com` |
-| `APP_BASE_URL` | Base URL used in emailed links | `http://localhost:8080` |
-| `ICP_BRASIL_CACHE_DIR` | ICP-Brasil certificate-bundle cache | `.cache/icp-brasil` |
+openssl pkcs12 -export \
+  -out secrets/certificado.p12 \
+  -inkey secrets/ca.key \
+  -in secrets/ca.crt \
+  -name digital-signature-development-ca
+```
 
-Replace every password default outside a local environment and use a secrets manager for any real deployment.
+In `.env`, provide the same password used when exporting the PKCS#12 file.
+
+| Variable | Purpose |
+|---|---|
+| `CERTIFICATE_PASSWORD` | PKCS#12 password |
+| `CERTIFICATE_COMMON_NAME` | Issuing authority name |
+| `CERTIFICATE_VALIDITY_TIME` | Derived-certificate validity in minutes |
+| `CERTIFICATE_LOCATION` | Location included in the certificate configuration |
+| `MONGODB_DATABASE` | Application database |
+| `MONGODB_USERNAME` / `MONGODB_PASSWORD` | MongoDB credentials |
+| `MAIL_HOST` / `MAIL_PORT` | SMTP server |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | SMTP credentials |
+| `MAIL_FROM` | Message sender |
+| `APP_BASE_URL` | Base URL used in emailed links |
 
 ### Running with Docker
 
@@ -373,23 +337,10 @@ docker compose down
 
 Use `docker compose down -v` only when you also intend to delete the local MongoDB and Maven volumes.
 
-### Running locally
-
-Start MongoDB, install Tesseract with Portuguese language data, and load the environment file:
-
-```bash
-set -a
-source .env
-set +a
-mvn spring-boot:run
-```
-
-On Debian/Ubuntu-based Linux distributions, the OCR dependencies are provided by `tesseract-ocr`, `tesseract-ocr-por`, `libtesseract-dev`, and `libleptonica-dev`.
-
 ### Tests
 
 ```bash
-mvn test
+docker compose run --rm --build --no-deps app mvn test
 ```
 
 The current tests cover critical invitation rules, including the binding between an invitation and the authenticated email address, expiration, rejection, and optimistic conflicts during concurrent signing attempts.
@@ -404,7 +355,7 @@ src/main/java/.../projeto_assinador/
 ├── model/        # Users, documents, invitations, audit records, and states
 ├── repository/   # MongoDB repositories
 ├── scheduler/    # Document expiration and cleanup
-├── service/      # Domain, cryptographic, and identity services
+├── service/      # Interfaces and cryptographic/identity services
 └── validation/   # Brazilian CPF validation
 
 src/main/resources/
@@ -419,18 +370,18 @@ The repository originated in an **extension project at the Federal University of
 
 During the extension project, the team established the Spring Boot application, initial interface, registration and authentication flows, MongoDB integration, two-factor authentication, PDF signing and preview, a positionable visual stamp, and initial document validation.
 
-After the formal end of the extension project, **Eduardo Maciel independently continued the software as the artifact associated with his undergraduate thesis**. Between April and June 2026, this work evolved the initial demonstration into a platform centered on the complete signing lifecycle:
+After the formal end of the extension project, **Eduardo Maciel independently continued developing the software as an artifact associated with his undergraduate thesis**. Between April and June 2026, this work transformed the initial demonstration into a platform focused on the complete signing lifecycle:
 
 - multi-signer documents and individual invitations;
-- original and signed-version storage in GridFS;
+- storage of the original and signed versions in GridFS;
 - state management, cancellation, rejection, expiration, and scheduled cleanup;
 - optimistic concurrency control for simultaneous signing attempts;
 - identity verification supported by the Digital Driver's License, PKIX, CRLs, TSA, and OCR;
 - one derived X.509 certificate for each signing event;
 - incremental signing, preservation of previous signatures, and original-file download;
-- redesigned responsive screens and account management;
-- Docker Compose, ICP-Brasil certificate caching, and critical-rule tests;
-- hardened invitation ownership, validation, and error handling.
+- interface restructuring, responsive design, and account management;
+- Docker Compose, ICP-Brasil certificate caching, and tests for critical rules;
+- hardening of invitation flows, validation, and error handling.
 
 This distinction matters: the initial prototype is the work of all three authors, while the document-management architecture and subsequent academic analysis are Eduardo Maciel's individual post-extension evolution for the thesis.
 
@@ -450,20 +401,6 @@ The current version represents the final scope defined and implemented for the t
 - CRL checks tolerate network failures; external unavailability can prevent complete revocation confirmation.
 - HTTP access control relies on custom sessions and interceptors; the current Spring Security configuration permits all requests and disables CSRF.
 - TOTP secrets are stored without encryption at rest.
-
-### Academic citation
-
-This repository is the software artifact associated with Eduardo Maciel's undergraduate thesis. Replace the URL below with the final public repository address:
-
-```bibtex
-@software{maciel_digital_signature_platform_2026,
-  author  = {Maciel, Eduardo and Fernandes, Fellipe Altran and Nishi, Carlos Eduardo},
-  title   = {Digital Signature Platform},
-  year    = {2026},
-  url     = {https://github.com/OWNER/digital-signature-platform},
-  note    = {Software artifact associated with an undergraduate thesis}
-}
-```
 
 ### License
 
