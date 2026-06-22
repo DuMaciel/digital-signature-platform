@@ -164,7 +164,7 @@ tr:last-child .td-cell { border-bottom: none; }
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0.75rem 1rem;
+    padding: 0.5rem 1rem;
     background: #fafaf8;
     border-radius: 0.5rem;
     border: 1px solid #f0f0ed;
@@ -235,6 +235,6 @@ tr:last-child .td-cell { border-bottom: none; }
 }
 
 /* --- Validation Result (validator page) --- */
-.validation-result { margin-top: 1.5rem; padding: 1.5rem; border-radius: 0.75rem; border: 1px solid; }
+.validation-result { margin-top: 1.5rem; padding: 0.5rem 1rem; border-radius: 0.75rem; border: 1px solid; }
 .validation-result.valid { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
 .validation-result.invalid { background: #fef2f2; color: #dc2626; border-color: #fecaca; }

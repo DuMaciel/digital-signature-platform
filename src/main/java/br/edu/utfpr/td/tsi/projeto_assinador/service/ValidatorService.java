@@ -17,6 +17,7 @@ import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.util.Store;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import lombok.extern.slf4j.Slf4j;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.ValidationResultDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.dto.ValidationResultDTO.SignatureInfoDTO;
 import br.edu.utfpr.td.tsi.projeto_assinador.util.CpfValidator;
@@ -39,6 +40,7 @@ import java.util.Date;
 import java.util.List;
 
 @Service
+@Slf4j
 public class ValidatorService {
 
     static {
@@ -141,7 +143,10 @@ public class ValidatorService {
                                         .generateCertPath(Collections.singletonList(cert)),
                                 pkix);
                         valid = true;
-                    } catch (Exception ignored) {
+                    } catch (Exception validationError) {
+                        log.warn("Falha ao validar assinatura do certificado {}: {}",
+                                cert.getSubjectX500Principal().getName(), validationError.getMessage());
+                        log.debug("Detalhes da falha de validação", validationError);
                     }
 
                     X500Name subject = certHolder.getSubject();

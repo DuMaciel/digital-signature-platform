@@ -22,13 +22,15 @@
         <div th:if="${result != null}">
 
             <div th:if="${result.signedByUs}" class="validation-result valid">
-                <span class="text-2xl text-green-500"><i class="ph ph-check-circle"></i></span>
-                <h3 class="text-lg font-semibold mt-2">Documento Autentico</h3>
+                <h3 class="text-lg font-semibold mt-2 flex items-center">
+                    <span class="text-2xl text-green-500 mr-1"><i class="ph ph-check-circle"></i></span>
+                    <span>Documento Autentico</span>
+                </h3>
                 <p class="text-sm mt-1">Este documento possui assinatura(s) digital(is) valida(s) emitida(s) pela nossa organizacao.</p>
             </div>
 
             <div th:if="${!result.signedByUs}" class="validation-result invalid">
-                <span class="text-2xl text-red-500"><i class="ph ph-x-circle"></i></span>
+                <span class="text-2xl text-red-500 mr-1"><i class="ph ph-x-circle"></i></span>
                 <h3 class="text-lg font-semibold mt-2">Nenhuma Assinatura Valida</h3>
                 <p class="text-sm mt-1">Nao foi possivel identificar nenhuma assinatura digital valida neste documento.</p>
             </div>
@@ -37,7 +39,7 @@
             <div th:if="${result.signatures != null && !result.signatures.isEmpty()}" class="mt-6">
                 <h3 class="text-base font-semibold mb-3">Detalhes das Assinaturas</h3>
                 <div th:each="sig : ${result.signatures}" class="card">
-                    <div class="flex flex-col gap-3">
+                    <div class="flex flex-col gap-2">
                         <div th:if="${sig.signerName}" th:replace="~{fragments/ui :: infoItem('Assinante', ${sig.signerName})}"></div>
                         <div th:if="${sig.signerCpf}" th:replace="~{fragments/ui :: infoItem('CPF', ${sig.signerCpf})}"></div>
                         <div th:if="${sig.signerEmail}" th:replace="~{fragments/ui :: infoItem('Email', ${sig.signerEmail})}"></div>

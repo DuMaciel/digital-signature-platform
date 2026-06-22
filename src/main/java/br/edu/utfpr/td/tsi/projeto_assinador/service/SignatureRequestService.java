@@ -7,12 +7,15 @@ public interface SignatureRequestService {
 
     SignatureRequest resolveToken(String token);
 
-    void signDocument(String requestId, SignerIdentityDTO signerIdentity,
-                      SignatureService.SignaturePlacement placement);
+    SignatureRequest resolveTokenForSigner(String token, String signerEmail);
 
-    void rejectSignature(String requestId, String userId, String reason);
+    void signDocument(String requestId, SignerIdentityDTO signerIdentity,
+                      SignatureService.SignaturePlacement placement,
+                      String userId, String ipAddress);
+
+    void rejectSignature(String requestId, String signerEmail, String reason);
 
     void sendReminder(String requestId, String ownerId);
 
-    byte[] getCurrentPdfForRequest(String requestId);
+    byte[] getCurrentPdfForRequest(String requestId, String signerEmail);
 }

@@ -57,9 +57,20 @@ import java.security.cert.X509Certificate;
 import java.util.Base64;
 import java.util.Calendar;
 import java.util.Date;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Service
 public class SignatureService {
+
+    public static final String SIGNATURE_REASON = "Assinatura eletrônica de documento PDF";
+
+    public record SignatureResult(
+            String certificateSerialNumber,
+            String certificateSubjectDN,
+            LocalDateTime signedAt,
+            String reason) {
+    }
 
     @Value("${app.base-url:}")
     private String appBaseURL;
@@ -155,7 +166,7 @@ public class SignatureService {
         cal.add(Calendar.MINUTE, certificateValidityTime);
         Date notAfter = cal.getTime();
 
-        X500Name issuer = new X500Name(caCert.getSubjectX500Principal().getName());
+        X500Name issuer = X500Name.getInstance(caCert.getSubjectX500Principal().getEncoded());
 
         // Build X500Name with signer identity (ICP-Brasil compatible)
         X500NameBuilder subjectBuilder = new X500NameBuilder(BCStyle.INSTANCE);
@@ -197,7 +208,7 @@ public class SignatureService {
         return new DerivedCredential(derivedCert, derivedKeyPair.getPrivate());
     }
 
-    public void signPDF(byte[] originalPdfBytes, OutputStream output, SignerIdentityDTO signerIdentity,
+    public SignatureResult signPDF(byte[] originalPdfBytes, OutputStream output, SignerIdentityDTO signerIdentity,
             SignaturePlacement placement) throws Exception {
         SignaturePlacement effectivePlacement = placement != null ? placement : SignaturePlacement.defaultPlacement();
 
@@ -226,6 +237,7 @@ public class SignatureService {
         byte[] stampPdfBytes = renderStampPdf(signerIdentity, documentHashPreview);
 
         ByteArrayOutputStream signedOutputBuffer = new ByteArrayOutputStream();
+        LocalDateTime signedAt = LocalDateTime.now();
 
         try (PDDocument document = PDDocument.load(originalPdfBytes)) {
             if (document.isEncrypted()) {
@@ -261,8 +273,10 @@ public class SignatureService {
             signature.setName(signerIdentity.getFullName());
             signature.setContactInfo(signerIdentity.getEmail());
             signature.setLocation(certificateLocation);
-            signature.setReason("Assinatura eletrônica avançada - Lei 14.063/2020");
-            signature.setSignDate(Calendar.getInstance());
+            Calendar signatureDate = Calendar.getInstance();
+            signatureDate.setTime(Date.from(signedAt.atZone(ZoneId.systemDefault()).toInstant()));
+            signature.setReason(SIGNATURE_REASON);
+            signature.setSignDate(signatureDate);
 
             CmsSignatureBuilder signatureImpl = new CmsSignatureBuilder(credential.privateKey, newChain);
             try (SignatureOptions signatureOptions = new SignatureOptions();
@@ -276,6 +290,12 @@ public class SignatureService {
 
         output.write(signedOutputBuffer.toByteArray());
         output.flush();
+
+        return new SignatureResult(
+                credential.certificate.getSerialNumber().toString(),
+                credential.certificate.getSubjectX500Principal().getName(),
+                signedAt,
+                SIGNATURE_REASON);
     }
 
     private byte[] buildVisualSignatureTemplate(byte[] stampPdfBytes, PDRectangle widgetRect,

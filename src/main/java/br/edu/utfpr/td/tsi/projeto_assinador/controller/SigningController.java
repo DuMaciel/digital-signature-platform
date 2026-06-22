@@ -7,6 +7,7 @@ import br.edu.utfpr.td.tsi.projeto_assinador.service.SignatureRequestService;
 import br.edu.utfpr.td.tsi.projeto_assinador.service.SignatureService;
 import br.edu.utfpr.td.tsi.projeto_assinador.service.UserService;
 import br.edu.utfpr.td.tsi.projeto_assinador.util.CpfValidator;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -87,7 +88,7 @@ public class SigningController {
         }
 
         try {
-            SignatureRequest request = signatureRequestService.resolveToken(token);
+            SignatureRequest request = signatureRequestService.resolveTokenForSigner(token, userEmail);
 
             model.addAttribute("token", token);
             model.addAttribute("requestId", request.getId());
@@ -114,8 +115,9 @@ public class SigningController {
         }
 
         try {
-            SignatureRequest request = signatureRequestService.resolveToken(token);
-            byte[] pdf = signatureRequestService.getCurrentPdfForRequest(request.getId());
+            String userEmail = (String) session.getAttribute("userEmail");
+            SignatureRequest request = signatureRequestService.resolveTokenForSigner(token, userEmail);
+            byte[] pdf = signatureRequestService.getCurrentPdfForRequest(request.getId(), userEmail);
             ByteArrayResource resource = new ByteArrayResource(pdf);
             return ResponseEntity.ok()
                     .contentLength(pdf.length)
@@ -133,6 +135,7 @@ public class SigningController {
             @RequestParam("stampYFromBottom") double stampYFromBottom,
             @RequestParam("pageNumber") int pageNumber,
             HttpSession session,
+            HttpServletRequest servletRequest,
             RedirectAttributes redirectAttributes) {
 
         String userEmail = (String) session.getAttribute("userEmail");
@@ -141,7 +144,7 @@ public class SigningController {
         }
 
         try {
-            SignatureRequest request = signatureRequestService.resolveToken(token);
+            SignatureRequest request = signatureRequestService.resolveTokenForSigner(token, userEmail);
 
             String userName = (String) session.getAttribute("userName");
             String userCpf = (String) session.getAttribute("userCpf");
@@ -162,7 +165,9 @@ public class SigningController {
             SignatureService.SignaturePlacement placement = new SignatureService.SignaturePlacement(
                     normalizedPage - 1, stampX, stampYFromBottom);
 
-            signatureRequestService.signDocument(request.getId(), signerIdentity, placement);
+            signatureRequestService.signDocument(
+                    request.getId(), signerIdentity, placement,
+                    (String) session.getAttribute("userId"), servletRequest.getRemoteAddr());
 
             redirectAttributes.addFlashAttribute("success", "Documento assinado com sucesso!");
             return "redirect:/documents/" + request.getDocumentId();
@@ -181,14 +186,14 @@ public class SigningController {
             HttpSession session,
             RedirectAttributes redirectAttributes) {
 
-        String userId = (String) session.getAttribute("userId");
-        if (userId == null) {
+        String userEmail = (String) session.getAttribute("userEmail");
+        if (userEmail == null) {
             return "redirect:/login";
         }
 
         try {
-            SignatureRequest request = signatureRequestService.resolveToken(token);
-            signatureRequestService.rejectSignature(request.getId(), userId, reason);
+            SignatureRequest request = signatureRequestService.resolveTokenForSigner(token, userEmail);
+            signatureRequestService.rejectSignature(request.getId(), userEmail, reason);
             redirectAttributes.addFlashAttribute("success", "Assinatura recusada.");
             return "redirect:/documents";
         } catch (Exception e) {
