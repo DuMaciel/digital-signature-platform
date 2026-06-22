@@ -54,3 +54,14 @@ Desktop.ini
 
 .docker
 .cache/
+
+# ============================
+# Segredos e certificados locais
+# ============================
+.env
+.env.*
+!.env.example
+secrets/
+*.p12
+*.pfx
+*.jks

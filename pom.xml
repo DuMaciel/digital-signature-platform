@@ -5,6 +5,8 @@
 	<groupId>br.edu.utfpr.tsi</groupId>
 	<artifactId>projeto-assinador-digital</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
+	<name>Digital Signature Platform</name>
+	<description>Academic platform for multi-signer electronic PDF workflows</description>
 
 	<parent>
 		<groupId>org.springframework.boot</groupId>
